@@ -126,6 +126,9 @@ const CONFIG = {
   // Review copy for colleagues: nothing is saved, back button on, condition switcher shown,
   // and the end screen shows the record the real survey would store.
   review: true,
+  // Review copy outside claude.ai (e.g. GitHub Pages): Google Apps Script web app URL (…/exec) that
+  // saves each completed response to a Google Sheet. See sheets/Code.gs. Empty = nothing is saved.
+  sheetUrl: 'https://script.google.com/macros/s/AKfycbxYrFpRi4A4tHt01teFigC-PtRUTHO32Y-nQNWkEHiqQlOopUtnY0U2xXBqp6X5MUCacg/exec',
 };
 const SCHEMA_VERSION = '2026-12-10-v8';
 const STORE_KEY = 'dcsurvey_state';     // sessionStorage: in-progress answers (this tab only)
@@ -763,6 +766,7 @@ function renderEnd(kind) {
   if (url) html += `<div class="nav"><span></span><a class="btn" href="${esc(url.replace('{pid}', encodeURIComponent(state.panelId || '')))}">${esc(tr(UI.cont))}</a></div>`;
   app.innerHTML = `<div class="card">${html}</div>`;
   document.getElementById('retry')?.addEventListener('click', submit);
+  document.getElementById('resend')?.addEventListener('click', () => lastRecord?.sheetPayload && sendToSheet(lastRecord.sheetPayload));
   document.getElementById('copyrec')?.addEventListener('click', (e) => {
     navigator.clipboard.writeText(JSON.stringify(lastRecord.full, null, 2))
       .then(() => { e.target.textContent = 'Copied'; }, () => { e.target.textContent = 'Copy not allowed here'; });
@@ -785,6 +789,31 @@ let timingStatus = '';          // '' | saving | saved | off | failed
 let resultsAllowed = false;     // owner / editors can read everyone's timings
 const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 const hasPlatform = () => !!(window.claude && typeof window.claude.use === 'function');
+const sheetMode = () => !!CONFIG.sheetUrl && !hasPlatform();
+const SHEET_PENDING_KEY = 'dcsurvey_sheet_pending';   // localStorage: response not yet confirmed by the sheet
+
+async function sendToSheet(payload) {
+  timingStatus = 'saving';
+  try { localStorage.setItem(SHEET_PENDING_KEY, JSON.stringify(payload)); } catch { /* ignore */ }
+  const set = (st) => { timingStatus = st; if (state.status === 'done') render(false); };
+  try {
+    const res = await withTimeout(fetch(CONFIG.sheetUrl, { method: 'POST', body: JSON.stringify(payload) }), 30000);
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'not saved');
+    try { localStorage.removeItem(SHEET_PENDING_KEY); } catch { /* ignore */ }
+    set('saved');
+  } catch (e) {
+    console.warn('response not saved to sheet', e);
+    set('failed');
+  }
+}
+
+function resendPending() {     // a response that did not get through last time is sent again on the next visit
+  if (!CONFIG.review || !sheetMode()) return;
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem(SHEET_PENDING_KEY) || 'null'); } catch { p = null; }
+  if (p && p.flat) sendToSheet(p);
+}
 const platform = (name) => (hasPlatform()
   ? withTimeout(window.claude.use(name), 20000).catch(() => null) : Promise.resolve(null));
 
@@ -826,14 +855,17 @@ function fmtMin(s) {
 
 function timingView(rec) {
   const run = timingRun(rec), f = rec.flat;
-  const msg = { saving: 'Saving your timing…', saved: 'Your timing was saved. Thank you!',
+  const msg = sheetMode() ? { saving: 'Saving your answers…', saved: 'Your answers and time were saved. Thank you!',
+    failed: 'Saving failed. Check your internet connection and press Try again.' }[timingStatus] || ''
+  : { saving: 'Saving your timing…', saved: 'Your timing was saved. Thank you!',
     off: hasPlatform() ? 'Timing could not be saved (sign in to claude.ai, and ask the survey owner for "interact" access).'
                        : 'Please send this time to the person who sent you the survey link. Thank you!',
     failed: 'Saving your timing failed. Restart and try again, or tell the survey owner your time above.' }[timingStatus] || '';
   return `<div class="record" style="border-top:1px solid var(--line);margin-top:22px;padding-top:14px">
     <p><strong>Your time: ${esc(fmtMin(run.active_s))}</strong>
     <span class="small">(${esc(fmtMin(f.duration_s))} in total, of which ${esc(fmtMin(f.hidden_s))} with the tab in the background)</span></p>
-    <p class="small">${esc(msg)}</p></div>`;
+    <p class="small">${esc(msg)}</p>
+    ${sheetMode() && timingStatus === 'failed' ? '<div class="row"><button type="button" class="btn" id="resend">Try again</button></div>' : ''}</div>`;
 }
 
 const median = (xs) => {
@@ -911,6 +943,8 @@ function renderReviewBar() {
   const cur = state.cond ? `${state.cond.facility}|${state.cond.distance}` : reviewCond;
   const saving = hasPlatform()
     ? `Your answers are not saved. Only how long each page takes is saved, linked to your claude.ai account, to estimate the survey length.`
+    : sheetMode()
+    ? `Your answers and how long each page takes are saved, to test the survey and estimate its length. You don't have to give your real views.`
     : `Nothing is saved. At the end you will see how long it took you: please send that time to the person who sent you the link.`;
   bar.innerHTML = `<span><strong>Review version</strong>: ${saving} For a realistic time, go through once
     as a respondent would, without the back button or the condition switch.</span>
@@ -1111,7 +1145,14 @@ async function submit() {
   }
   if (CONFIG.review) {          // review copy: show the record, store only the timings
     lastRecord = state.record;
-    saveTiming(timingRun(state.record));
+    const run = timingRun(state.record);
+    if (sheetMode()) {
+      lastRecord.sheetPayload = { columns: lastRecord.columns, flat: lastRecord.flat, full: lastRecord.full,
+        extra: { back_clicks: run.back_clicks, cond_switches: run.cond_switches, active_s: run.active_s } };
+      sendToSheet(lastRecord.sheetPayload);
+    } else {
+      saveTiming(run);
+    }
     return finish();
   }
   if (!serverMode()) {          // no server: keep in this browser, export via ?admin=1
@@ -1246,6 +1287,7 @@ function renderAdmin() {
   render();
   flushQueue();
   probeResults();
+  resendPending();
 })();
 </script>
 </body>

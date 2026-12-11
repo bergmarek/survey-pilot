@@ -910,9 +910,9 @@ function renderReviewBar() {
   bar.hidden = false;
   const cur = state.cond ? `${state.cond.facility}|${state.cond.distance}` : reviewCond;
   const saving = hasPlatform()
-    ? `Only how long each page takes is saved, linked to your claude.ai account, to estimate the survey length.`
+    ? `Your answers are not saved. Only how long each page takes is saved, linked to your claude.ai account, to estimate the survey length.`
     : `Nothing is saved. At the end you will see how long it took you: please send that time to the person who sent you the link.`;
-  bar.innerHTML = `<span><strong>Review version</strong>: your answers are not saved. ${saving} For a realistic time, go through once
+  bar.innerHTML = `<span><strong>Review version</strong>: ${saving} For a realistic time, go through once
     as a respondent would, without the back button or the condition switch.</span>
     <label>Q4 condition <select id="rvcond">${REVIEW_CONDS.map(([v, l]) =>
       `<option value="${v}"${v === cur ? ' selected' : ''}${v === '' && state.cond ? ' disabled' : ''}>${l}</option>`).join('')}</select></label>

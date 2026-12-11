@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kysely · Enkät · Survey</title>
+<meta name="claude:search" content="A three-language (Finnish, Swedish, English) research questionnaire about attitudes towards large data centre and industrial investments in Finland. Respondents answer one question per page, can switch language at any time, and see a randomised hypothetical project scenario. Survey form, questionnaire, kysely, enkät.">
+<style>
+  :root {
+    --ink: #1a1d21; --muted: #5b6270; --line: #d9dde3; --bg: #f5f6f8; --card: #fff;
+    --accent: #1f4e8c; --accent-weak: #eaf0f8; --err: #b3261e;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; font: 17px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         color: var(--ink); background: var(--bg); }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px;
+         padding: 10px 20px; background: var(--card); border-bottom: 1px solid var(--line); }
+  .brand { font-weight: 600; font-size: 15px; color: var(--muted); }
+  .langs { display: flex; gap: 4px; }
+  .langs button { border: 1px solid var(--line); background: #fff; color: var(--ink); padding: 6px 11px;
+                  font: inherit; font-size: 14px; cursor: pointer; border-radius: 6px; }
+  .langs button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .langs button:focus-visible, .btn:focus-visible { outline: 3px solid #8fb0df; outline-offset: 2px; }
+  .progress { height: 4px; background: var(--line); }
+  #bar { height: 100%; width: 0; background: var(--accent); transition: width .25s ease; }
+  main { max-width: 720px; margin: 28px auto 60px; padding: 0 16px; outline: none; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 28px; }
+  h1 { font-size: 24px; line-height: 1.3; margin: 0 0 16px; }
+  p { margin: 0 0 14px; }
+  .intro { color: var(--muted); margin-bottom: 18px; }
+  .context { background: var(--accent-weak); border-left: 4px solid var(--accent); padding: 14px 16px;
+             border-radius: 6px; margin-bottom: 20px; }
+  .context p:last-child { margin: 0; }
+  legend.qtext, .qtext { font-size: 19px; font-weight: 600; line-height: 1.4; margin: 0 0 6px; padding: 0; }
+  .hint { color: var(--muted); font-size: 15px; margin: 4px 0 0; }
+  fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+  .opts { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+  .opt { display: flex; gap: 12px; align-items: flex-start; padding: 11px 14px; border: 1px solid var(--line);
+         border-radius: 8px; cursor: pointer; background: #fff; transition: border-color .1s, background .1s; }
+  .opt:hover { border-color: #a9b3c1; }
+  .opt input { margin: 3px 0 0; width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+  .opt.sel { border-color: var(--accent); background: var(--accent-weak); }
+  .opt.gap { margin-top: 10px; }
+  .scale { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 18px; }
+  .pt { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px;
+        border: 1px solid var(--line); border-radius: 8px; cursor: pointer; background: #fff; }
+  .pt:hover { border-color: #a9b3c1; }
+  .pt.sel { border-color: var(--accent); background: var(--accent-weak); }
+  .pt input { margin: 0; width: 18px; height: 18px; accent-color: var(--accent); }
+  .pt .num { font-weight: 600; }
+  .ends { display: flex; justify-content: space-between; gap: 16px; font-size: 14px; color: var(--muted); margin-top: 6px; }
+  .ends span:last-child { text-align: right; }
+  select, input.year { font: inherit; padding: 10px 12px; border: 1px solid #b9c1cc; border-radius: 8px;
+                       background: #fff; color: var(--ink); margin-top: 16px; }
+  select { width: 100%; max-width: 460px; }
+  input.year { width: 140px; }
+  .nav { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 26px; }
+  .btn { font: inherit; font-weight: 600; padding: 11px 22px; border-radius: 8px; cursor: pointer;
+         border: 1px solid var(--accent); background: var(--accent); color: #fff; }
+  .btn.secondary { background: #fff; color: var(--accent); }
+  .btn[disabled] { opacity: .6; cursor: default; }
+  .err { color: var(--err); font-size: 15px; min-height: 1.4em; margin-top: 12px; }
+  .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 21px; letter-spacing: .06em;
+          background: var(--accent-weak); padding: 2px 10px; border-radius: 6px; white-space: nowrap; }
+  .placeholder { background: #fff3cd; padding: 0 4px; border-radius: 3px; }
+  .small { font-size: 14px; color: var(--muted); }
+  table.admin { border-collapse: collapse; width: 100%; font-size: 14px; margin: 10px 0 18px; }
+  table.admin td, table.admin th { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; }
+  #reviewbar { background: #fff4d6; border-bottom: 1px solid #e7cf8a; padding: 8px 20px; font-size: 14px;
+               display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  #reviewbar select, #reviewbar button { font: inherit; font-size: 14px; padding: 5px 8px; border: 1px solid #c9b16a;
+               border-radius: 6px; background: #fff; color: var(--ink); margin: 0; width: auto; }
+  #reviewbar button { cursor: pointer; }
+  details.record { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 14px; }
+  details.record summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+  .rtable { max-height: 420px; overflow: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; }
+  .rtable table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  .rtable td { padding: 4px 10px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+  .rtable td:first-child { font-family: ui-monospace, Menlo, Consolas, monospace; white-space: nowrap; color: var(--muted); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+  @media (max-width: 520px) {
+    body { font-size: 16px; }
+    .card { padding: 20px 16px; }
+    main { margin-top: 16px; padding: 0 10px; }
+    .top { padding: 8px 12px; }
+    .brand { font-size: 13px; }
+    .langs button { padding: 5px 8px; font-size: 13px; }
+    .scale { gap: 5px; }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand" id="brand"></div>
+  <nav class="langs" id="langs"></nav>
+</header>
+<div id="reviewbar" hidden></div>
+<div class="progress" aria-hidden="true"><div id="bar"></div></div>
+<main id="app" tabindex="-1"></main>
+<noscript><p style="max-width:720px;margin:20px auto;padding:0 16px">
+  Kysely vaatii JavaScriptin. · Enkäten kräver JavaScript. · This survey requires JavaScript.</p></noscript>
+
+<script>
+'use strict';
+
+/* =====================================================================
+   CONFIGURATION — edit these before fielding the survey
+   ===================================================================== */
+const CONFIG = {
+  // Where completed responses are POSTed (served by server.py).
+  // 'sheet' = send them to the Google Sheet at sheetUrl instead (used for the GitHub Pages copy).
+  // Set to null to keep responses only in this browser (export via ?admin=1).
+  submitUrl: 'sheet',
+  // Allow respondents to go back to previous questions?
+  allowBack: false,
+  // Links shown on the consent screen, one per language. Empty = placeholder shown.
+  links: {
+    infoSheet: { fi: '', sv: '', en: '' },
+    privacy:   { fi: '', sv: '', en: '' },
+  },
+  // Address for removal requests shown on the end screen. Empty = placeholder shown.
+  contactEmail: '',
+  // Optional panel redirects. {pid} is replaced with the panel ID from the URL (?pid=...).
+  redirects: { complete: '', screenout: '', declined: '' },
+  defaultLang: 'fi',
+  // Review copy for colleagues: nothing is saved, back button on, condition switcher shown,
+  // and the end screen shows the record the real survey would store.
+  review: false,
+  // Review copy outside claude.ai (e.g. GitHub Pages): Google Apps Script web app URL (…/exec) that
+  // saves each completed response to a Google Sheet. See sheets/Code.gs. Empty = nothing is saved.
+  sheetUrl: 'https://script.google.com/macros/s/AKfycbxYrFpRi4A4tHt01teFigC-PtRUTHO32Y-nQNWkEHiqQlOopUtnY0U2xXBqp6X5MUCacg/exec',
+};
+// The review copy gets its own version label, so its responses land in a separate sheet tab.
+const SCHEMA_VERSION = '2026-12-11-v8' + (CONFIG.review ? '-review' : '');
+const STORE_KEY = 'dcsurvey_state';     // sessionStorage: in-progress answers (this tab only)
+const QUEUE_KEY = 'dcsurvey_local';     // localStorage: completed responses not (yet) on the server
+
+/* =====================================================================
+   TRANSLATIONS
+   ===================================================================== */
+const LANGS = ['fi', 'sv', 'en'];
+const LANG_NAMES = { fi: 'Suomi', sv: 'Svenska', en: 'English' };
+const T = (en, fi, sv) => ({ en, fi, sv });
+
+const UI = {
+  brand:    T('Aalto University', 'Aalto-yliopisto', 'Aalto-universitetet'),
+  langNav:  T('Language', 'Kieli', 'Språk'),
+  next:     T('Next', 'Seuraava', 'Nästa'),
+  back:     T('Back', 'Edellinen', 'Föregående'),
+  cont:     T('Continue', 'Jatka', 'Fortsätt'),
+  submit:   T('Submit answers', 'Lähetä vastaukset', 'Skicka svaren'),
+  required: T('Please choose an answer to continue.', 'Valitse vastaus jatkaaksesi.', 'Välj ett svar för att fortsätta.'),
+  yearBad:  T('Please enter your year of birth as four digits (e.g. 1985).',
+              'Anna syntymävuotesi neljällä numerolla (esim. 1985).',
+              'Ange ditt födelseår med fyra siffror (t.ex. 1985).'),
+  choose:   T('Select…', 'Valitse…', 'Välj…'),
+  saving:   T('Saving your answers…', 'Tallennetaan vastauksia…', 'Svaren sparas…'),
+  saveErr:  T('Your answers could not be sent. Please check your internet connection and try again.',
+              'Vastauksia ei voitu lähettää. Tarkista internetyhteys ja yritä uudelleen.',
+              'Svaren kunde inte skickas. Kontrollera internetanslutningen och försök igen.'),
+  retry:    T('Try again', 'Yritä uudelleen', 'Försök igen'),
+};
+
+const DK   = T("Don't know", 'En osaa sanoa', 'Vet inte');
+const DK_  = T("Don't know.", 'En osaa sanoa.', 'Vet inte.');
+const PNTA = T('Prefer not to answer', 'En halua vastata', 'Vill inte svara');
+
+const ATTITUDE = [
+  [1, T('Very negatively', 'Erittäin kielteisesti', 'Mycket negativt')],
+  [2, T('Somewhat negatively', 'Melko kielteisesti', 'Ganska negativt')],
+  [3, T('Neither positively nor negatively', 'En myönteisesti enkä kielteisesti', 'Varken positivt eller negativt')],
+  [4, T('Somewhat positively', 'Melko myönteisesti', 'Ganska positivt')],
+  [5, T('Very positively', 'Erittäin myönteisesti', 'Mycket positivt')],
+  [9, DK],
+];
+const NO_EFFECT = T('No effect', 'Ei vaikutusta', 'Ingen effekt');
+// "weakens … improves" scale; Swedish pronoun differs by item (det/dem)
+// Swedish verb form follows the question: present tense after "påverkar", infinitive after "skulle påverka".
+const weakImprove = (svPron, inf = false) => [
+  [1, T('Significantly weakens it', 'Heikentää huomattavasti', `${inf ? 'Försämra' : 'Försämrar'} ${svPron} betydligt`)],
+  [2, T('Somewhat weakens it', 'Heikentää jonkin verran', `${inf ? 'Försämra' : 'Försämrar'} ${svPron} något`)],
+  [3, NO_EFFECT],
+  [4, T('Somewhat improves it', 'Parantaa jonkin verran', `${inf ? 'Förbättra' : 'Förbättrar'} ${svPron} något`)],
+  [5, T('Significantly improves it', 'Parantaa huomattavasti', `${inf ? 'Förbättra' : 'Förbättrar'} ${svPron} betydligt`)],
+  [9, DK],
+];
+
+const WEAKEN_STRENGTHEN = [
+  [1, T('Significantly weakens it', 'Heikentää huomattavasti', 'Försvaga den betydligt')],
+  [2, T('Somewhat weakens it', 'Heikentää jonkin verran', 'Försvaga den något')],
+  [3, NO_EFFECT],
+  [4, T('Somewhat strengthens it', 'Vahvistaa jonkin verran', 'Stärka den något')],
+  [5, T('Significantly strengthens it', 'Vahvistaa huomattavasti', 'Stärka den betydligt')],
+  [9, DK],
+];
+
+const FACILITY = {
+  smelter: {
+    q4:  T('large aluminium smelter', 'suurta alumiinisulattoa', 'ett nytt stort aluminiumsmältverk'),
+    q5a: T('large aluminium smelter', 'suurta alumiinisulattoa', 'det stora aluminiumsmältverk'),
+  },
+  datacentre: {
+    q4:  T('large data centre', 'suurta datakeskusta', 'ett nytt stort datacenter'),
+    q5a: T('large data centre', 'suurta datakeskusta', 'det stora datacenter'),
+  },
+};
+
+// Municipalities of Finland (308; [Finnish, Swedish] where the names differ).
+// Source: Wikipedia "List of municipalities of Finland" — check against Statistics Finland before fielding.
+const MUNICIPALITIES = [["Akaa","Ackas"],["Alajärvi"],["Alavieska"],["Alavus","Alavo"],["Asikkala"],["Askola"],["Aura"],["Brändö"],["Eckerö"],["Enonkoski"],["Enontekiö","Enontekis"],["Espoo","Esbo"],["Eura"],["Eurajoki","Euraåminne"],["Evijärvi"],["Finström"],["Forssa"],["Föglö"],["Geta"],["Haapajärvi"],["Haapavesi"],["Hailuoto","Karlö"],["Halsua","Halso"],["Hamina","Fredrikshamn"],["Hammarland"],["Hankasalmi"],["Hanko","Hangö"],["Harjavalta"],["Hartola","Gustav Adolfs"],["Hattula"],["Hausjärvi"],["Heinola"],["Heinävesi"],["Helsinki","Helsingfors"],["Hirvensalmi"],["Hollola"],["Huittinen","Vittis"],["Humppila"],["Hyrynsalmi"],["Hyvinkää","Hyvinge"],["Hämeenkyrö","Tavastkyro"],["Hämeenlinna","Tavastehus"],["Ii","Ijo"],["Iisalmi","Idensalmi"],["Iitti","Itis"],["Ikaalinen","Ikalis"],["Ilmajoki","Ilmola"],["Ilomantsi","Ilomants"],["Imatra"],["Inari","Enare"],["Inkoo","Ingå"],["Isojoki","Storå"],["Isokyrö","Storkyro"],["Pietarsaari","Jakobstad"],["Janakkala"],["Joensuu"],["Jokioinen","Jockis"],["Jomala"],["Joroinen","Jorois"],["Joutsa"],["Juuka","Juga"],["Juupajoki"],["Juva"],["Jyväskylä"],["Jämijärvi"],["Jämsä"],["Järvenpää","Träskända"],["Kaarina","S:t Karins"],["Kaavi"],["Kajaani","Kajana"],["Kalajoki"],["Kangasala"],["Kangasniemi"],["Kankaanpää"],["Kannonkoski"],["Kannus"],["Karijoki","Bötom"],["Karkkila","Högfors"],["Karstula"],["Karvia"],["Kaskinen","Kaskö"],["Kauhajoki"],["Kauhava"],["Kauniainen","Grankulla"],["Kaustinen","Kaustby"],["Keitele"],["Kemi"],["Kemijärvi"],["Keminmaa"],["Kempele"],["Kerava","Kervo"],["Keuruu","Keuru"],["Kihniö"],["Kemiönsaari","Kimitoön"],["Kinnula"],["Kirkkonummi","Kyrkslätt"],["Kitee","Kides"],["Kittilä"],["Kiuruvesi"],["Kivijärvi"],["Kokemäki","Kumo"],["Kokkola","Karleby"],["Kolari"],["Konnevesi"],["Kontiolahti","Kontiolax"],["Mustasaari","Korsholm"],["Korsnäs"],["Koski Tl","Koskis"],["Kotka"],["Kouvola"],["Kristiinankaupunki","Kristinestad"],["Kruunupyy","Kronoby"],["Kuhmo"],["Kuhmoinen","Kuhmois"],["Kumlinge"],["Kuopio"],["Kuortane"],["Kurikka"],["Kustavi","Gustavs"],["Kuusamo"],["Kyyjärvi"],["Kärkölä"],["Kärsämäki"],["Kökar"],["Lahti","Lahtis"],["Laihia","Laihela"],["Laitila","Letala"],["Lapinjärvi","Lappträsk"],["Lapinlahti"],["Lappajärvi"],["Lappeenranta","Villmanstrand"],["Lapua","Lappo"],["Luoto","Larsmo"],["Laukaa","Laukas"],["Lemi"],["Lemland"],["Lempäälä"],["Leppävirta"],["Lestijärvi"],["Lieksa"],["Lieto","Lundo"],["Liminka","Limingo"],["Liperi","Libelits"],["Lohja","Lojo"],["Loimaa"],["Loppi"],["Loviisa","Lovisa"],["Luhanka"],["Lumijoki"],["Lumparland"],["Luumäki"],["Maalahti","Malax"],["Maarianhamina","Mariehamn"],["Marttila","S:t Mårtens"],["Masku"],["Merijärvi"],["Merikarvia","Sastmola"],["Miehikkälä"],["Mikkeli","S:t Michel"],["Muhos"],["Multia"],["Muonio"],["Muurame"],["Mynämäki","Virmo"],["Myrskylä","Mörskom"],["Mäntsälä"],["Mänttä-Vilppula"],["Mäntyharju"],["Naantali","Nådendal"],["Nakkila"],["Nivala"],["Nokia"],["Nousiainen","Nousis"],["Nurmes"],["Nurmijärvi"],["Uusikaarlepyy","Nykarleby"],["Närpiö","Närpes"],["Orimattila"],["Oripää"],["Orivesi"],["Oulainen"],["Oulu","Uleåborg"],["Outokumpu"],["Padasjoki"],["Paimio","Pemar"],["Paltamo"],["Parainen","Pargas"],["Parikkala"],["Parkano"],["Pedersören kunta","Pedersöre"],["Pelkosenniemi"],["Pello"],["Perho"],["Petäjävesi"],["Pieksämäki"],["Pielavesi"],["Pihtipudas"],["Pirkkala","Birkala"],["Polvijärvi"],["Pomarkku","Påmark"],["Pori","Björneborg"],["Pornainen","Borgnäs"],["Porvoo","Borgå"],["Posio"],["Pudasjärvi"],["Pukkila"],["Punkalaidun"],["Puolanka"],["Puumala"],["Pyhtää","Pyttis"],["Pyhäjoki"],["Pyhäjärvi"],["Pyhäntä"],["Pyhäranta"],["Pälkäne"],["Pöytyä"],["Raahe","Brahestad"],["Raisio","Reso"],["Rantasalmi"],["Ranua"],["Raasepori","Raseborg"],["Rauma","Raumo"],["Rautalampi"],["Rautavaara"],["Rautjärvi"],["Reisjärvi"],["Riihimäki"],["Ristijärvi"],["Rovaniemi"],["Ruokolahti","Ruokolax"],["Ruovesi"],["Rusko"],["Rääkkylä"],["Saarijärvi"],["Salla"],["Salo"],["Saltvik"],["Sastamala"],["Sauvo","Sagu"],["Savitaipale"],["Savonlinna","Nyslott"],["Savukoski"],["Seinäjoki"],["Sievi"],["Siikainen","Siikais"],["Siikajoki"],["Siikalatva"],["Siilinjärvi"],["Simo"],["Sipoo","Sibbo"],["Siuntio","Sjundeå"],["Sodankylä"],["Soini"],["Somero"],["Sonkajärvi"],["Sotkamo"],["Sottunga"],["Sulkava"],["Sund"],["Suomussalmi"],["Suonenjoki"],["Sysmä"],["Säkylä"],["Taipalsaari"],["Taivalkoski"],["Taivassalo","Tövsala"],["Tammela"],["Tampere","Tammerfors"],["Tervo"],["Tervola"],["Teuva","Östermark"],["Tohmajärvi"],["Toholampi"],["Toivakka"],["Tornio","Torneå"],["Turku","Åbo"],["Tuusniemi"],["Tuusula","Tusby"],["Tyrnävä"],["Ulvila","Ulvsby"],["Urjala"],["Utajärvi"],["Utsjoki"],["Uurainen"],["Uusikaupunki","Nystad"],["Vaala"],["Vaasa","Vasa"],["Valkeakoski"],["Vantaa","Vanda"],["Varkaus"],["Vehmaa","Vemo"],["Vesanto"],["Vesilahti"],["Veteli","Vetil"],["Vieremä"],["Vihti","Vichtis"],["Viitasaari"],["Vimpeli","Vindala"],["Virolahti","Vederlax"],["Virrat","Virdois"],["Vårdö"],["Vöyri","Vörå"],["Ylitornio","Övertorneå"],["Ylivieska"],["Ylöjärvi"],["Ypäjä"],["Ähtäri","Etseri"],["Äänekoski"]];
+
+const income = (lang) => {
+  const f = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, lang === 'en' ? ',' : '\u00a0');
+  const out = [];
+  out.push([1, lang === 'en' ? 'Less than €20,000' : lang === 'fi' ? 'Alle 20 000 €' : 'Under 20 000 €']);
+  const range = (lo, hi) => (lang === 'en' ? `€${f(lo)}–€${f(hi)}` : `${f(lo)}–${f(hi)} €`);
+  for (let i = 2; i <= 5; i++) out.push([i, range((i - 1) * 20000, i * 20000 - 1)]);
+  out.push([6, range(100000, 149999)]);
+  out.push([7, lang === 'en' ? '€150,000 or more' : lang === 'fi' ? '150\u00a0000 € tai enemmän' : '150\u00a0000 € eller mer']);
+  return out;
+};
+const INCOME_OPTS = Array.from({ length: 7 }, (_, i) => [i + 1, T(income('en')[i][1], income('fi')[i][1], income('sv')[i][1])]);
+
+/* =====================================================================
+   QUESTIONNAIRE  (variable name = page id; codes as in the source documents)
+   kinds: consent | radio | scale | select | muni | year
+   `gap`: codes that start a visually separated block (Don't know etc.)
+   ===================================================================== */
+const PAGES = [
+  { id: 'consent', kind: 'consent',
+    options: [
+      [1, T('I have read the information and agree to take part', 'Olen lukenut tiedot ja suostun osallistumaan', 'Jag har läst informationen och samtycker till att delta')],
+      [2, T('I do not want to take part', 'En halua osallistua', 'Jag vill inte delta')],
+    ] },
+
+  { id: 'q1', kind: 'radio', gap: [9],
+    intro: T('The following questions concern large industrial and data centre investments in Finland.',
+             'Seuraavat kysymykset koskevat suuria teollisuus- ja datakeskusinvestointeja Suomessa.',
+             'Följande frågor gäller stora industri- och datacenterinvesteringar i Finland.'),
+    text: T('In general, how do you feel about large industrial investments by foreign companies in Finland, such as the construction of steel mills, aluminium plants or paper mills?',
+            'Miten suhtaudut yleisesti ulkomaisten yritysten suuriin teollisuusinvestointeihin Suomessa, esimerkiksi teräs-, alumiini- tai paperitehtaiden rakentamiseen?',
+            'Hur förhåller du dig i allmänhet till utländska företags stora industriinvesteringar i Finland, till exempel byggandet av stålverk, aluminiumverk eller pappersbruk?'),
+    options: ATTITUDE },
+
+  { id: 'q2', kind: 'radio', gap: [9],
+    text: T('In general, how do you feel about large data centre investments by foreign companies in Finland?',
+            'Miten suhtaudut yleisesti ulkomaisten yritysten suuriin datakeskusinvestointeihin Suomessa?',
+            'Hur förhåller du dig i allmänhet till utländska företags stora datacenterinvesteringar i Finland?'),
+    options: ATTITUDE },
+
+  { id: 'q3', kind: 'radio', gap: [8], boldLead: true,
+    text: T('How is the price of the electricity your household uses primarily determined in your current home? Please exclude your electricity distribution contract.',
+            'Miten kotitaloutenne käyttämän sähköenergian hinta pääasiassa määräytyy nykyisessä asunnossanne? Älä huomioi sähkönsiirtosopimusta.',
+            'Hur bestäms i första hand priset på den el som ditt hushåll använder i din nuvarande bostad? Bortse från elöverföringsavtalet.'),
+    hint: T('Select one option.', 'Valitse yksi vaihtoehto.', 'Välj ett alternativ.'),
+    options: [
+      [1, T('Spot-price electricity: the energy price follows fluctuations in the electricity spot market price.',
+            'Pörssisähkö: energian hinta seuraa sähkön pörssihinnan vaihtelua.',
+            'Börsel (spotpris): energipriset följer variationerna i elens börspris.')],
+      [2, T('Fixed unit price without a consumption-timing adjustment: the price does not follow short-term fluctuations in the spot price. The contract may be fixed-term or open-ended.',
+            'Kiinteä yksikköhinta ilman kulutusvaikutusta: hinta ei seuraa pörssihinnan lyhytaikaista vaihtelua. Sopimus voi olla määräaikainen tai toistaiseksi voimassa oleva.',
+            'Fast enhetspris utan förbrukningstidsjustering: priset följer inte börsprisets kortsiktiga variationer. Avtalet kan vara tidsbundet eller gälla tills vidare.')],
+      [3, T('Hybrid contract or a contract with a consumption-timing adjustment: the price includes a fixed component and a component that depends on when electricity is used.',
+            'Hybridi- tai kulutusvaikutussopimus: hinnassa on kiinteä osa ja kulutuksen ajoituksesta riippuva osa.',
+            'Hybridavtal eller avtal med förbrukningstidsjustering: priset består av en fast del och en del som beror på när elen används.')],
+      [4, T('Other contract.', 'Muu sopimus.', 'Annat avtal.')],
+      [8, T('Electricity is included in the housing payment, and the household does not have its own electricity contract.',
+            'Sähkö sisältyy asumismaksuun, eikä kotitaloudella ole omaa sähkösopimusta.',
+            'Elen ingår i boendeavgiften, och hushållet har inget eget elavtal.')],
+      [9, DK_],
+    ] },
+
+  // Q4 — randomised 2 × 2 (facility type × distance)
+  { id: 'q4', kind: 'scale',
+    context: (s) => {
+      const fac = FACILITY[s.cond.facility].q4, km = s.cond.distance;
+      return T(
+        `<p>The following situation is hypothetical. A new <strong>${fac.en}</strong> is being planned in Finland. The facility would be located approximately <strong>${km} kilometres</strong> from your permanent home, measured in a straight line.</p>`,
+        `<p>Seuraava tilanne on kuvitteellinen. Suomeen suunnitellaan uutta <strong>${fac.fi}</strong>. Laitos sijaitsisi linnuntietä noin <strong>${km} kilometrin</strong> päässä vakituisesta asunnostasi.</p>`,
+        `<p>Följande situation är hypotetisk. I Finland planeras <strong>${fac.sv}</strong>. Anläggningen skulle ligga cirka <strong>${km} kilometer</strong> fågelvägen från ditt permanenta hem.</p>`);
+    },
+    text: T('How would you rate this project on a scale from one to five?',
+            'Miten arvioisit tätä hanketta asteikolla yhdestä viiteen?',
+            'Hur skulle du bedöma detta projekt på en skala från ett till fem?'),
+    ends: [T('Very negatively', 'Erittäin kielteinen', 'Mycket negativt'), T('Very positively', 'Erittäin myönteinen', 'Mycket positivt')],
+    options: [[1, null], [2, null], [3, null], [4, null], [5, null], [9, DK]] },
+
+  { id: 'q5', kind: 'radio', gap: [9],
+    text: T("Assume that the facility described above was operating and your household's current electricity contract remained in effect. How do you think this facility would affect your household's electricity bill compared with a situation in which the facility did not exist?",
+            'Oleta, että edellä kuvattu laitos olisi toiminnassa ja kotitaloutesi nykyinen sähkösopimus olisi voimassa. Miten arvioit tämän laitoksen vaikuttavan kotitaloutesi sähkölaskuun verrattuna tilanteeseen, jossa laitosta ei olisi?',
+            'Anta att den ovan beskrivna anläggningen var i drift och att ditt hushålls nuvarande elavtal fortfarande gällde. Hur tror du att anläggningen skulle påverka ditt hushålls elräkning jämfört med en situation där anläggningen inte fanns?'),
+    options: [
+      [1, T('Decrease it substantially', 'Pienentäisi huomattavasti', 'Minska den betydligt')],
+      [2, T('Decrease it somewhat', 'Pienentäisi jonkin verran', 'Minska den något')],
+      [3, NO_EFFECT],
+      [4, T('Increase it somewhat', 'Kasvattaisi jonkin verran', 'Öka den något')],
+      [5, T('Increase it substantially', 'Kasvattaisi huomattavasti', 'Öka den betydligt')],
+      [9, DK],
+      [8, T('No electricity contract of our own', 'Ei omaa sähkösopimusta', 'Inget eget elavtal')],
+    ] },
+
+  // Q5a–Q5d — draft items (proposed 10 Dec 2026, Q5a/Q5b revised 11 Dec 2026). Same facility type as Q4, distance not repeated.
+  { id: 'q5a', kind: 'radio', gap: [9],
+    intro: (s) => {
+      const fac = FACILITY[s.cond.facility].q5a;
+      return T(`The next questions concern the ${fac.en} described above.`,
+               `Seuraavat kysymykset koskevat edellä kuvattua ${fac.fi}.`,
+               `Följande frågor gäller ${fac.sv} som beskrevs ovan.`);
+    },
+    text: T('How do you think the facility would affect the economy of the municipality where it is located, for example through jobs, tax revenue and business for local companies?',
+            'Miten arvioit laitoksen vaikuttavan sen sijaintikunnan talouteen, esimerkiksi työpaikkojen, verotulojen ja paikallisten yritysten liiketoiminnan kautta?',
+            'Hur tror du att anläggningen skulle påverka ekonomin i den kommun där den ligger, till exempel genom arbetsplatser, skatteintäkter och affärer för lokala företag?'),
+    options: WEAKEN_STRENGTHEN },
+
+  { id: 'q5b', kind: 'radio', gap: [9],
+    text: T("How do you think the facility would affect Finland's economy as a whole, for example through investment, exports and tax revenue?",
+            'Miten arvioit laitoksen vaikuttavan Suomen talouteen kokonaisuutena, esimerkiksi investointien, viennin ja verotulojen kautta?',
+            'Hur tror du att anläggningen skulle påverka Finlands ekonomi som helhet, till exempel genom investeringar, export och skatteintäkter?'),
+    options: WEAKEN_STRENGTHEN },
+
+  { id: 'q5c', kind: 'radio', gap: [9],
+    text: T('How do you think the facility would affect the natural environment in the surrounding area, for example nature, water bodies and noise levels?',
+            'Miten arvioit laitoksen vaikuttavan lähialueensa luonnonympäristöön, esimerkiksi luontoon, vesistöihin ja melutasoon?',
+            'Hur tror du att anläggningen skulle påverka naturmiljön i omgivningen, till exempel naturen, vattendragen och bullernivån?'),
+    options: [
+      [1, T('Significantly harms it', 'Haittaa huomattavasti', 'Skada den betydligt')],
+      [2, T('Somewhat harms it', 'Haittaa jonkin verran', 'Skada den något')],
+      [3, NO_EFFECT],
+      [4, T('Somewhat improves it', 'Parantaa jonkin verran', 'Förbättra den något')],
+      [5, T('Significantly improves it', 'Parantaa huomattavasti', 'Förbättra den betydligt')],
+      [9, DK],
+    ] },
+
+  { id: 'q5d', kind: 'radio', gap: [9],
+    text: T("How do you think the facility would affect Finland's ability to reach its climate targets?",
+            'Miten arvioit laitoksen vaikuttavan Suomen mahdollisuuksiin saavuttaa ilmastotavoitteensa?',
+            'Hur tror du att anläggningen skulle påverka Finlands möjligheter att nå sina klimatmål?'),
+    options: weakImprove('dem', true) },
+
+  { id: 'q6', kind: 'radio', gap: [9],
+    text: T('How do you think the construction of data centres in Finland affects the protection of the personal data of people living in Finland?',
+            'Miten arvioit datakeskusten rakentamisen Suomeen vaikuttavan Suomessa asuvien ihmisten henkilötietojen suojaan?',
+            'Hur tror du att byggandet av datacenter i Finland påverkar skyddet av personuppgifter för människor som bor i Finland?'),
+    options: weakImprove('det') },
+
+  { id: 'q7', kind: 'radio', gap: [9],
+    text: T('How do you think the construction of data centres in Finland affects the ability of Finns to decide how their data is used?',
+            'Miten arvioit datakeskusten rakentamisen Suomeen vaikuttavan suomalaisten mahdollisuuksiin päättää siitä, miten suomalaisten tietoja käytetään?',
+            'Hur tror du att byggandet av datacenter i Finland påverkar finländarnas möjligheter att bestämma hur deras data används?'),
+    options: weakImprove('dem') },
+
+  { id: 'q8', kind: 'muni',
+    text: T('In which municipality do you live?', 'Missä kunnassa asut?', 'I vilken kommun bor du?') },
+
+  // Q9 — question wording not given in the source documents (only the categories); "Other" added.
+  { id: 'q9', kind: 'radio', gap: [4],
+    text: T('What type of building do you live in?', 'Millaisessa talossa asut?', 'Vilken typ av hus bor du i?'),
+    options: [
+      [1, T('Detached house', 'Omakotitalo', 'Egnahemshus')],
+      [2, T('Flat in a block of flats', 'Kerrostalo', 'Flervåningshus')],
+      [3, T('Terraced house', 'Rivitalo', 'Radhus')],
+      [4, T('Other', 'Muu', 'Annat')],
+    ] },
+
+  // Q10 (education) is a placeholder in the source documents and is covered by Q14 — not asked.
+
+  { id: 'q11', kind: 'radio',
+    text: T('Are you:', 'Oletko', 'Är du:'),
+    options: [
+      [1, T('Male', 'Mies', 'Man')],
+      [2, T('Female', 'Nainen', 'Kvinna')],
+      [3, T('Other', 'Muu', 'Annat')],
+    ] },
+
+  { id: 'q12', kind: 'year',
+    text: T('In what year were you born?', 'Minä vuonna olet syntynyt?', 'Vilket år är du född?') },
+
+  { id: 'q13', kind: 'radio',
+    text: T('Which of the following best describes your current living situation?',
+            'Mikä seuraavista kuvaa tämänhetkistä elämäntilannettasi parhaiten?',
+            'Vilket av följande beskriver bäst din nuvarande livssituation?'),
+    options: [
+      [1, T('I live alone', 'Asun yksin', 'Jag bor ensam')],
+      [2, T('I am married or live with a partner, with no children living at home', 'Olen naimisissa tai asun kumppanin kanssa, eikä kotona ole lapsia', 'Jag är gift eller sambo, och inga barn bor hemma')],
+      [3, T('Single parent', 'Yksinhuoltaja', 'Ensamstående förälder')],
+      [4, T('I am married or live with a partner, with children living at home', 'Olen naimisissa tai asun kumppanin kanssa, ja kotona on lapsia', 'Jag är gift eller sambo, och barn bor hemma')],
+      [5, T('I live with my parents', 'Asun vanhempieni kanssa', 'Jag bor med mina föräldrar')],
+      [6, T('Other family or living situation (e.g. I live with flatmates)', 'Muu perhetilanne (esim. asun kämppisten kanssa)', 'Annan familje- eller livssituation (t.ex. jag bor med rumskamrater)')],
+    ] },
+
+  { id: 'q14', kind: 'radio',
+    text: T('What is the highest level of education you have completed?', 'Mikä on korkein suorittamasi koulutustaso?', 'Vilken är den högsta utbildning du har avlagt?'),
+    options: [
+      [1, T('Comprehensive school (basic education)', 'Peruskoulu', 'Grundskola')],
+      [2, T('General upper secondary qualification or other upper secondary qualification', 'Ylioppilas tai muu toisen asteen tutkinto', 'Studentexamen eller annan examen på andra stadiet')],
+      [3, T('Some higher education studies', 'Jonkin verran korkeakouluopintoja', 'Några högskolestudier')],
+      [4, T('Higher education degree', 'Korkeakoulututkinto', 'Högskoleexamen')],
+      [5, T("Master's degree, postgraduate professional qualification or higher", 'Ylempi korkeakoulututkinto, ammatillinen jatkotutkinto tai sitä korkeampi tutkinto', 'Högre högskoleexamen, yrkesinriktad påbyggnadsexamen eller högre')],
+    ] },
+
+  { id: 'q15', kind: 'radio', gap: [99],
+    text: T("What is your household's total annual income before taxes (gross income)?",
+            'Kotitaloutesi yhteenlasketut tulot vuodessa ennen veroja (bruttotulot)?',
+            'Hur stora är ditt hushålls sammanlagda årsinkomster före skatt (bruttoinkomster)?'),
+    options: [...INCOME_OPTS, [99, DK], [98, PNTA]] },
+
+  { id: 'q16', kind: 'radio', gap: [9],
+    text: T("After your household's usual essential expenses, such as housing, food, transport and loan repayments, have been paid, how much money is left for other purposes or savings?",
+            'Kun kotitaloutenne tavanomaiset välttämättömät menot kuten asuminen, ruoka, liikkuminen ja lainojen lyhennykset, on maksettu, kuinka paljon rahaa jää muihin tarkoituksiin tai säästöön?',
+            'Hur mycket pengar blir kvar till annat eller till sparande när ditt hushålls vanliga nödvändiga utgifter, såsom boende, mat, resor och amorteringar på lån, har betalats?'),
+    options: [
+      [1, T('Our income is insufficient to cover essential expenses', 'Tulot eivät riitä välttämättömiin menoihin', 'Våra inkomster räcker inte till de nödvändiga utgifterna')],
+      [2, T('Our income covers essential expenses, but nothing is left for other purposes', 'Tulot riittävät välttämättömiin menoihin, mutta rahaa ei jää muuhun', 'Våra inkomster räcker till de nödvändiga utgifterna, men inget blir kvar till annat')],
+      [3, T('A moderate amount is left', 'Rahaa jää kohtalaisesti', 'En måttlig summa blir kvar')],
+      [4, T('A lot is left', 'Rahaa jää paljon', 'Mycket blir kvar')],
+      [9, DK],
+      [8, PNTA],
+    ] },
+
+  { id: 'q17', kind: 'radio', gap: [9],
+    text: T('Where would you place your political views on a scale from 1 to 7, where 1 means very liberal and 7 means very conservative?',
+            'Mihin sijoittaisit poliittiset näkemyksesi asteikolla 1–7, jossa 1 tarkoittaa erittäin liberaalia ja 7 erittäin konservatiivista?',
+            'Var skulle du placera dina politiska åsikter på en skala från 1 till 7, där 1 betyder mycket liberal och 7 mycket konservativ?'),
+    options: [
+      [1, T('Very liberal', 'Erittäin liberaali', 'Mycket liberal')],
+      [2, T('Liberal', 'Liberaali', 'Liberal')],
+      [3, T('Somewhat liberal', 'Hieman liberaali', 'Något liberal')],
+      [4, T('Moderate', 'Maltillinen', 'Mitt emellan')],
+      [5, T('Somewhat conservative', 'Hieman konservatiivinen', 'Något konservativ')],
+      [6, T('Conservative', 'Konservatiivinen', 'Konservativ')],
+      [7, T('Very conservative', 'Erittäin konservatiivinen', 'Mycket konservativ')],
+      [9, DK],
+      [8, PNTA],
+    ] },
+
+  { id: 'q18', kind: 'select',
+    text: T('Which party did you vote for in the last parliamentary election (2023)?',
+            'Mitä puoluetta äänestit viime eduskuntavaaleissa (2023)?',
+            'Vilket parti röstade du på i det senaste riksdagsvalet (2023)?'),
+    gap: [97],
+    options: [
+      [1, T('National Coalition Party (KOK)', 'Kansallinen Kokoomus (KOK)', 'Samlingspartiet')],
+      [2, T('Finns Party (PS)', 'Perussuomalaiset (PS)', 'Sannfinländarna')],
+      [3, T('Social Democratic Party of Finland (SDP)', 'Suomen Sosialidemokraattinen Puolue (SDP)', 'Finlands Socialdemokratiska Parti (SDP)')],
+      [4, T('Centre Party of Finland (KESK)', 'Suomen Keskusta (KESK)', 'Centern i Finland')],
+      [5, T('Left Alliance (VAS)', 'Vasemmistoliitto (VAS)', 'Vänsterförbundet')],
+      [6, T('Green League (VIHR)', 'Vihreä liitto (VIHR)', 'Gröna förbundet')],
+      [7, T("Swedish People's Party of Finland (RKP)", 'Suomen ruotsalainen kansanpuolue (RKP)', 'Svenska folkpartiet i Finland (SFP)')],
+      [8, T('Christian Democrats (KD)', 'Suomen Kristillisdemokraatit (KD)', 'Kristdemokraterna i Finland (KD)')],
+      [9, T('Movement Now (Liike Nyt)', 'Liike Nyt', 'Rörelse Nu')],
+      [10, T('Other party', 'Muu puolue', 'Annat parti')],
+      [97, T('I did not vote', 'En äänestänyt', 'Jag röstade inte')],
+      [96, T('I was not eligible to vote', 'Minulla ei ollut äänioikeutta', 'Jag hade inte rösträtt')],
+      [98, PNTA],
+    ] },
+];
+
+const SCREENS = {
+  consentTitle: T('Welcome to a survey by Aalto University', 'Tervetuloa Aalto-yliopiston kyselyyn', 'Välkommen till en enkät från Aalto-universitetet'),
+  consentP1: T('This survey is part of a research study at Aalto University on how people in Finland view large data centre and industrial investments. It takes about 5 minutes.',
+               'Tämä kysely on osa Aalto-yliopiston tutkimusta siitä, miten Suomessa asuvat suhtautuvat suuriin datakeskus- ja teollisuusinvestointeihin. Vastaaminen vie noin 5 minuuttia.',
+               'Denna enkät är en del av en forskningsstudie vid Aalto-universitetet om hur människor i Finland ser på stora investeringar i datacenter och industri. Det tar cirka 5 minuter att svara.'),
+  consentP2: T("Taking part is voluntary. You can stop at any time by closing the survey. Answers from unfinished surveys are not used. We do not ask for your name or contact details. Some questions ask about your household income and political views. You can answer ‘Prefer not to answer’ to these.",
+               'Osallistuminen on vapaaehtoista. Voit keskeyttää milloin tahansa sulkemalla kyselyn. Keskeneräisten kyselyjen vastauksia ei käytetä. Emme kysy nimeäsi tai yhteystietojasi. Osa kysymyksistä koskee kotitaloutesi tuloja ja poliittisia näkemyksiäsi. Näihin voit vastata ”En halua vastata”.',
+               'Deltagandet är frivilligt. Du kan avbryta när som helst genom att stänga enkäten. Svar från ofullständiga enkäter används inte. Vi frågar inte efter ditt namn eller dina kontaktuppgifter. Några frågor gäller ditt hushålls inkomster och dina politiska åsikter. På dem kan du svara ”Vill inte svara”.'),
+  // {info} and {privacy} are replaced with links
+  consentP3: T('Please read the {info} and the {privacy} before you continue.',
+               'Lue {info} ja {privacy} ennen kuin jatkat.',
+               'Läs {info} och {privacy} innan du fortsätter.'),
+  infoSheet: T('information sheet', 'tiedote tutkittavalle', 'informationsbladet'),
+  privacy:   T('privacy notice', 'tietosuojailmoitus', 'dataskyddsmeddelandet'),
+  endTitle:  T('Thank you for your answers.', 'Kiitos vastauksistasi.', 'Tack för dina svar.'),
+  endP1: T('The facility described in this survey was hypothetical. No real project is planned on the basis of this survey.',
+           'Tässä kyselyssä kuvattu laitos oli kuvitteellinen. Tämän kyselyn perusteella ei suunnitella mitään todellista hanketta.',
+           'Anläggningen som beskrevs i denna enkät var hypotetisk. Inget verkligt projekt planeras utifrån denna enkät.'),
+  endP2: T('Your response code is {code}. If you want your answers removed from the study, send this code to {email} by 30 June 2027.',
+           'Vastaustunnuksesi on {code}. Jos haluat, että vastauksesi poistetaan tutkimuksesta, lähetä tämä tunnus osoitteeseen {email} 30.6.2027 mennessä.',
+           'Din svarskod är {code}. Om du vill att dina svar tas bort ur studien, skicka denna kod till {email} senast den 30 juni 2027.'),
+  // Not in the source documents — drafted for the survey flow, please review:
+  declinedTitle: T('Thank you', 'Kiitos', 'Tack'),
+  declinedP: T('You chose not to take part, and no answers have been saved. You can now close this window.',
+               'Valitsit, ettet osallistu, eikä vastauksia ole tallennettu. Voit nyt sulkea tämän ikkunan.',
+               'Du valde att inte delta, och inga svar har sparats. Du kan nu stänga detta fönster.'),
+  screenoutTitle: T('Thank you for your interest', 'Kiitos mielenkiinnostasi', 'Tack för ditt intresse'),
+  screenoutP: T('This survey is for people aged 18 or over, so it ends here. No answers have been saved. You can now close this window.',
+                'Kysely on tarkoitettu 18 vuotta täyttäneille, joten se päättyy tähän. Vastauksia ei ole tallennettu. Voit nyt sulkea tämän ikkunan.',
+                'Enkäten riktar sig till personer som har fyllt 18 år, så den avslutas här. Inga svar har sparats. Du kan nu stänga detta fönster.'),
+};
+
+/* =====================================================================
+   STATE, TIMING AND PARADATA
+   ===================================================================== */
+const params = new URLSearchParams(location.search);
+const now = () => Date.now();
+const iso = (ms) => (ms ? new Date(ms).toISOString() : '');
+const sec = (ms) => (ms == null || isNaN(ms) ? '' : Math.round(ms) / 1000);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const resolve = (x) => (typeof x === 'function' ? x(state) : x);
+const tr = (x) => { const v = resolve(x); return v == null ? '' : (typeof v === 'string' ? v : v[state.lang]); };
+
+function randomId() {
+  const A = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', b = new Uint32Array(8);
+  crypto.getRandomValues(b);
+  const s = Array.from(b, (n) => A[n % A.length]).join('');
+  return s.slice(0, 4) + '-' + s.slice(4);
+}
+const coin = () => { const b = new Uint8Array(1); crypto.getRandomValues(b); return b[0] & 1; };
+
+function initialLang() {
+  const p = (params.get('lang') || '').toLowerCase();
+  if (LANGS.includes(p)) return p;
+  const nav = (navigator.language || '').toLowerCase();
+  if (nav.startsWith('sv')) return 'sv';
+  if (nav.startsWith('en')) return 'en';
+  return CONFIG.defaultLang;
+}
+
+function freshState() {
+  const lang = initialLang();
+  return {
+    schema: SCHEMA_VERSION, status: 'active', id: randomId(),
+    panelId: params.get('pid') || params.get('panel_id') || '',
+    isTest: params.get('test') === '1' ? 1 : 0,
+    lang, langStart: lang, langSwitches: 0,
+    cond: null, startedAt: now(), consentAt: null,
+    pageIdx: 0, enteredAt: null, path: [],
+    answers: {}, meta: {}, events: [],
+    hiddenMs: 0, hiddenSince: document.hidden ? now() : null,
+  };
+}
+
+let state;
+let uiError = '';
+
+function save() {
+  try {
+    if (state.status === 'active' || state.status === 'submitting' || state.status === 'error') {
+      sessionStorage.setItem(STORE_KEY, JSON.stringify(state));
+    } else {
+      // Finished: keep only what is needed to show the final screen again after a reload.
+      sessionStorage.setItem(STORE_KEY, JSON.stringify({ status: state.status, id: state.id, lang: state.lang, panelId: state.panelId }));
+    }
+  } catch (e) { /* storage full or disabled — survey still works */ }
+}
+
+function log(type, extra) {
+  if (!state.events) return;
+  state.events.push(Object.assign({ t: now() - state.startedAt, type, page: PAGES[state.pageIdx]?.id, lang: state.lang }, extra || {}));
+}
+
+function metaFor(id) {
+  return state.meta[id] || (state.meta[id] = { firstShown: null, firstAnswer: null, lastAnswer: null, rtMs: 0, visits: 0, nSelect: 0, langs: [] });
+}
+
+function enterPage(idx) {
+  state.pageIdx = idx;
+  state.enteredAt = now();
+  const m = metaFor(PAGES[idx].id);
+  m.visits++;
+  if (m.firstShown == null) m.firstShown = state.enteredAt;
+  state.path.push(PAGES[idx].id);
+  log('enter');
+}
+
+function leavePage() {
+  const m = metaFor(PAGES[state.pageIdx].id);
+  m.rtMs += now() - state.enteredAt;
+  log('leave');
+}
+
+function setAnswer(id, value) {
+  const m = metaFor(id), t = now();
+  if (m.firstAnswer == null) m.firstAnswer = t;
+  m.lastAnswer = t;
+  m.nSelect++;
+  if (!m.langs.includes(state.lang)) m.langs.push(state.lang);
+  state.answers[id] = value;
+  uiError = '';
+  log('answer', { value });
+  save();
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!state || state.status !== 'active') return;
+  if (document.hidden) { state.hiddenSince = now(); log('hidden'); }
+  else if (state.hiddenSince) { state.hiddenMs += now() - state.hiddenSince; state.hiddenSince = null; log('visible'); }
+  save();
+});
+
+// Count time up to a reload / tab close, so a resumed page keeps its time-on-page.
+window.addEventListener('pagehide', () => {
+  if (!state || state.status !== 'active' || state.enteredAt == null) return;
+  metaFor(PAGES[state.pageIdx].id).rtMs += now() - state.enteredAt;
+  state.enteredAt = now();
+  log('pagehide');
+  save();
+});
+
+/* =====================================================================
+   RENDERING
+   ===================================================================== */
+const app = document.getElementById('app');
+
+function renderChrome() {
+  document.documentElement.lang = state.lang;
+  document.getElementById('brand').textContent = tr(UI.brand);
+  const nav = document.getElementById('langs');
+  nav.setAttribute('aria-label', tr(UI.langNav));
+  nav.innerHTML = LANGS.map((l) =>
+    `<button type="button" lang="${l}" data-lang="${l}" aria-pressed="${l === state.lang}">${LANG_NAMES[l]}</button>`).join('');
+  const total = PAGES.length;
+  const done = state.status === 'active' ? state.pageIdx : total;
+  document.getElementById('bar').style.width = `${Math.round((done / total) * 100)}%`;
+}
+
+document.getElementById('langs').addEventListener('click', (e) => {
+  const l = e.target.closest('button')?.dataset.lang;
+  if (!l || l === state.lang) return;
+  if (state.status === 'active') { log('lang', { from: state.lang, to: l }); state.langSwitches++; }
+  state.lang = l;
+  save();
+  render(false);
+});
+
+function optionLabel(page, label) {
+  const text = esc(tr(label));
+  if (page.boldLead) {
+    const i = text.indexOf(': ');
+    if (i > 0) return `<strong>${text.slice(0, i + 1)}</strong>${text.slice(i + 1)}`;
+  }
+  return text;
+}
+
+function radioList(page) {
+  const cur = state.answers[page.id];
+  return `<div class="opts">` + page.options.map(([code, label]) => {
+    const sel = cur === code;
+    const gap = page.gap && page.gap[0] === code ? ' gap' : '';
+    return `<label class="opt${sel ? ' sel' : ''}${gap}"><input type="radio" name="ans" value="${code}"${sel ? ' checked' : ''}><span>${optionLabel(page, label)}</span></label>`;
+  }).join('') + `</div>`;
+}
+
+function scaleWidget(page) {
+  const cur = state.answers[page.id];
+  const pts = page.options.filter(([, l]) => l == null);
+  const extra = page.options.filter(([, l]) => l != null);
+  return `<div class="scale">` + pts.map(([code]) =>
+      `<label class="pt${cur === code ? ' sel' : ''}"><input type="radio" name="ans" value="${code}"${cur === code ? ' checked' : ''} aria-label="${code}${code === 1 ? ' – ' + esc(tr(page.ends[0])) : code === 5 ? ' – ' + esc(tr(page.ends[1])) : ''}"><span class="num">${code}</span></label>`).join('') +
+    `</div><div class="ends" aria-hidden="true"><span>1 = ${esc(tr(page.ends[0]))}</span><span>5 = ${esc(tr(page.ends[1]))}</span></div>` +
+    `<div class="opts">` + extra.map(([code, label]) =>
+      `<label class="opt gap${cur === code ? ' sel' : ''}"><input type="radio" name="ans" value="${code}"${cur === code ? ' checked' : ''}><span>${esc(tr(label))}</span></label>`).join('') + `</div>`;
+}
+
+function muniOptions() {
+  const lang = state.lang;
+  const coll = new Intl.Collator(lang === 'sv' ? 'sv' : 'fi');
+  // Stored value = Finnish name (or the only name) — stable across languages.
+  const items = MUNICIPALITIES.map(([fi, sv]) => ({ value: fi, label: lang === 'sv' ? (sv || fi) : fi }))
+    .sort((a, b) => coll.compare(a.label, b.label));
+  return items;
+}
+
+function selectWidget(page, items, extras) {
+  const cur = state.answers[page.id];
+  const opt = (v, l) => `<option value="${esc(v)}"${String(cur) === String(v) ? ' selected' : ''}>${esc(l)}</option>`;
+  return `<select name="ans" id="sel" aria-labelledby="qtext">
+    <option value=""${cur == null ? ' selected' : ''} disabled>${esc(tr(UI.choose))}</option>
+    ${items.map((i) => opt(i.value, i.label)).join('')}
+    ${extras.length ? '<option disabled>──────────</option>' + extras.map((i) => opt(i.value, i.label)).join('') : ''}
+  </select>`;
+}
+
+function link(url, label) {
+  return url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(label)}</a>`
+             : `${esc(label)} <span class="placeholder">[LINK]</span>`;
+}
+
+function navButtons(page) {
+  const isLast = state.pageIdx === PAGES.length - 1;
+  const label = page.kind === 'consent' ? UI.cont : isLast ? UI.submit : UI.next;
+  const back = canGoBack() && state.pageIdx > 1
+    ? `<button type="button" class="btn secondary" id="back">${esc(tr(UI.back))}</button>` : '<span></span>';
+  return `<div class="nav">${back}<button type="submit" class="btn">${esc(tr(label))}</button></div>
+          <div class="err" role="alert" id="err">${uiError ? esc(tr(uiError)) : ''}</div>`;
+}
+
+function renderQuestion() {
+  const page = PAGES[state.pageIdx];
+  let body = '';
+  if (page.kind === 'consent') {
+    const p3 = esc(tr(SCREENS.consentP3))
+      .replace('{info}', link(CONFIG.links.infoSheet[state.lang], tr(SCREENS.infoSheet)))
+      .replace('{privacy}', link(CONFIG.links.privacy[state.lang], tr(SCREENS.privacy)));
+    body = `<h1 id="qtext">${esc(tr(SCREENS.consentTitle))}</h1>
+      <p>${esc(tr(SCREENS.consentP1))}</p><p>${esc(tr(SCREENS.consentP2))}</p><p>${p3}</p>
+      <fieldset><legend class="sr-only" style="position:absolute;left:-9999px">${esc(tr(SCREENS.consentTitle))}</legend>${radioList(page)}</fieldset>`;
+  } else {
+    const intro = page.intro ? `<p class="intro">${esc(tr(page.intro))}</p>` : '';
+    const context = page.context ? `<div class="context">${tr(page.context)}</div>` : '';
+    const hint = page.hint ? `<p class="hint">${esc(tr(page.hint))}</p>` : '';
+    let widget = '';
+    if (page.kind === 'radio') widget = radioList(page);
+    else if (page.kind === 'scale') widget = scaleWidget(page);
+    else if (page.kind === 'muni') widget = selectWidget(page, muniOptions(), [{ value: 998, label: tr(PNTA) }]);
+    else if (page.kind === 'select') {
+      const split = page.options.findIndex(([c]) => c === page.gap[0]);
+      const toItem = ([c, l]) => ({ value: c, label: tr(l) });
+      widget = selectWidget(page, page.options.slice(0, split).map(toItem), page.options.slice(split).map(toItem));
+    } else if (page.kind === 'year') {
+      const cur = state.answers[page.id];
+      widget = `<input class="year" id="year" name="ans" type="text" inputmode="numeric" autocomplete="off" maxlength="4"
+        pattern="[0-9]{4}" placeholder="${state.lang === 'en' ? 'yyyy' : state.lang === 'fi' ? 'vvvv' : 'åååå'}"
+        aria-labelledby="qtext" value="${cur != null ? esc(cur) : ''}">`;
+    }
+    const inner = `<legend class="qtext" id="qtext">${esc(tr(page.text))}</legend>${hint}${widget}`;
+    body = `${intro}${context}${page.kind === 'radio' || page.kind === 'scale' ? `<fieldset>${inner}</fieldset>` : inner.replace('<legend', '<p').replace('</legend>', '</p>')}`;
+  }
+  app.innerHTML = `<form class="card" id="form" novalidate>${body}${navButtons(page)}</form>`;
+
+  const form = document.getElementById('form');
+  form.addEventListener('submit', (e) => { e.preventDefault(); next(); });
+  form.addEventListener('change', (e) => {
+    const el = e.target;
+    if (el.name !== 'ans') return;
+    if (el.type === 'radio') {
+      setAnswer(page.id, Number(el.value));
+      form.querySelectorAll('.opt, .pt').forEach((o) => o.classList.toggle('sel', o.querySelector('input').checked));
+    } else if (el.tagName === 'SELECT') {
+      setAnswer(page.id, page.kind === 'muni' && el.value !== '998' ? el.value : Number(el.value));
+    }
+    document.getElementById('err').textContent = '';
+  });
+  const year = document.getElementById('year');
+  if (year) year.addEventListener('input', () => {
+    year.value = year.value.replace(/\D/g, '').slice(0, 4);
+    setAnswer(page.id, year.value);
+    document.getElementById('err').textContent = '';
+  });
+  document.getElementById('back')?.addEventListener('click', back);
+}
+
+function renderEnd(kind) {
+  let html = '';
+  if (kind === 'done') {
+    const email = CONFIG.contactEmail
+      ? `<a href="mailto:${esc(CONFIG.contactEmail)}">${esc(CONFIG.contactEmail)}</a>` : '<span class="placeholder">[EMAIL]</span>';
+    html = `<h1>${esc(tr(SCREENS.endTitle))}</h1><p>${esc(tr(SCREENS.endP1))}</p>
+      <p>${esc(tr(SCREENS.endP2)).replace('{code}', `<span class="code">${esc(state.id)}</span>`).replace('{email}', email)}</p>`;
+  } else if (kind === 'declined') {
+    html = `<h1>${esc(tr(SCREENS.declinedTitle))}</h1><p>${esc(tr(SCREENS.declinedP))}</p>`;
+  } else if (kind === 'screenout') {
+    html = `<h1>${esc(tr(SCREENS.screenoutTitle))}</h1><p>${esc(tr(SCREENS.screenoutP))}</p>`;
+  } else if (kind === 'submitting') {
+    html = `<p>${esc(tr(UI.saving))}</p>`;
+  } else if (kind === 'error') {
+    html = `<p role="alert">${esc(tr(UI.saveErr))}</p><div class="nav"><span></span><button class="btn" id="retry">${esc(tr(UI.retry))}</button></div>`;
+  }
+  const key = { done: 'complete', declined: 'declined', screenout: 'screenout' }[kind];
+  const url = key && CONFIG.redirects[key];
+  if (CONFIG.review && kind === 'done' && lastRecord) html += timingView(lastRecord) + recordView(lastRecord);
+  if (CONFIG.review && (kind === 'declined' || kind === 'screenout'))
+    html += `<p class="small">Review note: in the real survey nothing is stored for this respondent.</p>`;
+  if (url) html += `<div class="nav"><span></span><a class="btn" href="${esc(url.replace('{pid}', encodeURIComponent(state.panelId || '')))}">${esc(tr(UI.cont))}</a></div>`;
+  app.innerHTML = `<div class="card">${html}</div>`;
+  document.getElementById('retry')?.addEventListener('click', submit);
+  document.getElementById('resend')?.addEventListener('click', () => lastRecord?.sheetPayload && sendToSheet(lastRecord.sheetPayload));
+  document.getElementById('copyrec')?.addEventListener('click', (e) => {
+    navigator.clipboard.writeText(JSON.stringify(lastRecord.full, null, 2))
+      .then(() => { e.target.textContent = 'Copied'; }, () => { e.target.textContent = 'Copy not allowed here'; });
+  });
+}
+
+function recordView(rec) {
+  const rows = rec.columns.map((c) => `<tr><td>${esc(c)}</td><td>${esc(rec.flat[c] ?? '')}</td></tr>`).join('');
+  return `<details class="record" open><summary>Review: the data row the real survey would save (${rec.columns.length} columns)</summary>
+    <p class="small">This is one row of <code>responses.csv</code>. The full record, with per-question timestamps and the event log,
+    goes to <code>responses.jsonl</code>.</p>
+    <div class="rtable"><table>${rows}</table></div>
+    <div class="row"><button type="button" class="btn secondary" id="copyrec">Copy full JSON record</button></div></details>`;
+}
+
+/* ---------- Timing pilot (review copy only) ----------
+   Saves how long each page took (never the answers) to the artifact's database,
+   one document per claude.ai account: timings/<user id> = { runs: [...] }. */
+let timingStatus = '';          // '' | saving | saved | off | failed
+let resultsAllowed = false;     // owner / editors can read everyone's timings
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+const hasPlatform = () => !!(window.claude && typeof window.claude.use === 'function');
+const sheetMode = () => !!CONFIG.sheetUrl && !hasPlatform();
+const SHEET_PENDING_KEY = 'dcsurvey_sheet_pending';   // localStorage: response not yet confirmed by the sheet
+
+async function sendToSheet(payload) {
+  timingStatus = 'saving';
+  try { localStorage.setItem(SHEET_PENDING_KEY, JSON.stringify(payload)); } catch { /* ignore */ }
+  const set = (st) => { timingStatus = st; if (state.status === 'done') render(false); };
+  try {
+    const res = await withTimeout(fetch(CONFIG.sheetUrl, { method: 'POST', body: JSON.stringify(payload) }), 30000);
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'not saved');
+    try { localStorage.removeItem(SHEET_PENDING_KEY); } catch { /* ignore */ }
+    set('saved');
+  } catch (e) {
+    console.warn('response not saved to sheet', e);
+    set('failed');
+  }
+}
+
+function resendPending() {     // a response that did not get through last time is sent again on the next visit
+  if (!CONFIG.review || !sheetMode()) return;
+  let p = null;
+  try { p = JSON.parse(localStorage.getItem(SHEET_PENDING_KEY) || 'null'); } catch { p = null; }
+  if (p && p.flat) sendToSheet(p);
+}
+const platform = (name) => (hasPlatform()
+  ? withTimeout(window.claude.use(name), 20000).catch(() => null) : Promise.resolve(null));
+
+function timingRun(rec) {
+  const f = rec.flat;
+  return {
+    run_id: f.response_id, schema_version: f.schema_version, submitted_at: f.submitted_at,
+    lang_start: f.lang_start, lang_end: f.lang_end, lang_switches: f.lang_switches,
+    duration_s: f.duration_s, hidden_s: f.hidden_s, active_s: Math.round((f.duration_s - f.hidden_s) * 10) / 10,
+    device: f.device, viewport_w: f.viewport_w, cond_group: f.cond_group,
+    back_clicks: state.nBack || 0, cond_switches: state.nCondSwitch || 0,
+    pages: Object.fromEntries(PAGES.map((p) => [p.id, { rt: f[p.id + '_rt'], first: f[p.id + '_first'] }])),
+  };
+}
+
+async function saveTiming(run) {
+  timingStatus = 'saving';
+  const set = (s) => { timingStatus = s; if (state.status === 'done') render(false); };
+  try {
+    const [db, user] = await Promise.all([platform('db'), platform('user')]);
+    if (!db || !user) return set('off');
+    const ref = db.doc('timings/' + (await user.id()));
+    const snap = await withTimeout(ref.get(), 15000);
+    const runs = snap.exists && Array.isArray(snap.data().runs) ? [...snap.data().runs] : [];
+    if (!runs.some((r) => r.run_id === run.run_id)) runs.push(run);
+    await withTimeout(ref.set({ runs: runs.slice(-30) }), 15000);
+    set('saved');
+  } catch (e) {
+    console.warn('timing not saved', e);
+    set('failed');
+  }
+}
+
+function fmtMin(s) {
+  if (s === '' || s == null || isNaN(s)) return '–';
+  const m = Math.floor(s / 60), r = Math.round(s - m * 60);
+  return `${m} min ${String(r).padStart(2, '0')} s`;
+}
+
+function timingView(rec) {
+  const run = timingRun(rec), f = rec.flat;
+  const msg = sheetMode() ? { saving: 'Saving your answers…', saved: 'Your answers and time were saved. Thank you!',
+    failed: 'Saving failed. Check your internet connection and press Try again.' }[timingStatus] || ''
+  : { saving: 'Saving your timing…', saved: 'Your timing was saved. Thank you!',
+    off: hasPlatform() ? 'Timing could not be saved (sign in to claude.ai, and ask the survey owner for "interact" access).'
+                       : 'Please send this time to the person who sent you the survey link. Thank you!',
+    failed: 'Saving your timing failed. Restart and try again, or tell the survey owner your time above.' }[timingStatus] || '';
+  return `<div class="record" style="border-top:1px solid var(--line);margin-top:22px;padding-top:14px">
+    <p><strong>Your time: ${esc(fmtMin(run.active_s))}</strong>
+    <span class="small">(${esc(fmtMin(f.duration_s))} in total, of which ${esc(fmtMin(f.hidden_s))} with the tab in the background)</span></p>
+    <p class="small">${esc(msg)}</p>
+    ${sheetMode() && timingStatus === 'failed' ? '<div class="row"><button type="button" class="btn" id="resend">Try again</button></div>' : ''}</div>`;
+}
+
+const median = (xs) => {
+  const v = xs.filter((x) => typeof x === 'number' && !isNaN(x)).sort((a, b) => a - b);
+  if (!v.length) return NaN;
+  const h = v.length >> 1;
+  return v.length % 2 ? v[h] : (v[h - 1] + v[h]) / 2;
+};
+
+async function probeResults() {
+  if (!CONFIG.review) return;
+  const db = await platform('db');
+  if (!db) return;
+  try {
+    await withTimeout(db.collection('timings').limit(1).get(), 15000);
+    resultsAllowed = true;
+    renderReviewBar();
+  } catch { /* viewers cannot read others' timings */ }
+}
+
+async function renderResults() {
+  app.innerHTML = '<div class="card"><p>Loading timings…</p></div>';
+  let people = [];
+  try {
+    const db = await platform('db');
+    const qs = await withTimeout(db.collection('timings').get(), 20000);
+    people = qs.docs.map((d) => (Array.isArray(d.data().runs) ? d.data().runs : []).filter((r) => r && typeof r === 'object'));
+  } catch (e) {
+    app.innerHTML = '<div class="card"><p>Could not load the timings. Only the survey owner and editors can see them.</p></div>';
+    return;
+  }
+  const all = people.flatMap((runs, i) => runs.map((r, k) => ({ ...r, person: i + 1, nth: k + 1 })));
+  const firstRuns = people.filter((runs) => runs.length).map((runs, i) => ({ ...runs[0], person: i + 1 }));
+  const clean = all.filter((r) => !r.back_clicks && !r.cond_switches);
+  const num = (x) => (typeof x === 'number' && !isNaN(x) ? x : NaN);
+  const stat = (rs) => {
+    const xs = rs.map((r) => num(r.active_s)).filter((x) => !isNaN(x));
+    return xs.length ? `${esc(fmtMin(median(xs)))} <span class="small">(range ${esc(fmtMin(Math.min(...xs)))} – ${esc(fmtMin(Math.max(...xs)))}, n = ${xs.length})</span>` : '–';
+  };
+  const pageRows = PAGES.map((p) => {
+    const xs = clean.map((r) => num(r.pages?.[p.id]?.rt));
+    return `<tr><td>${esc(p.id)}</td><td>${isNaN(median(xs)) ? '–' : esc(median(xs).toFixed(1)) + ' s'}</td></tr>`;
+  }).join('');
+  const runRows = all.map((r) => `<tr><td>${esc(r.person)}.${esc(r.nth)}</td><td>${esc(String(r.submitted_at || '').slice(0, 16).replace('T', ' '))}</td>
+    <td>${esc(r.lang_start)}${r.lang_end !== r.lang_start ? '→' + esc(r.lang_end) : ''}</td><td>${esc(r.device)}</td>
+    <td>${esc(fmtMin(num(r.active_s)))}</td><td>${esc(fmtMin(num(r.hidden_s)))}</td><td>${esc(r.back_clicks)}</td><td>${esc(r.cond_switches)}</td></tr>`).join('');
+  app.innerHTML = `<div class="card"><h1>Timing results</h1>
+    <p class="small">Times exclude periods when the tab was in the background. A "clean" run used neither the back button
+    nor the Q4 condition switch, so it is closest to how a real respondent moves through the survey.</p>
+    <table class="admin">
+      <tr><th>People / runs</th><td>${people.filter((r) => r.length).length} / ${all.length}</td></tr>
+      <tr><th>Median, clean runs</th><td>${stat(clean)}</td></tr>
+      <tr><th>Median, each person's first run</th><td>${stat(firstRuns)}</td></tr>
+      <tr><th>Median, all runs</th><td>${stat(all)}</td></tr>
+    </table>
+    <h2 style="font-size:18px">All runs</h2>
+    <div class="rtable"><table><tr><td>person.run</td><td>submitted (UTC)</td><td>lang</td><td>device</td><td>time</td><td>background</td><td>back</td><td>Q4 switch</td></tr>${runRows}</table></div>
+    <h2 style="font-size:18px;margin-top:20px">Median seconds per page (clean runs)</h2>
+    <div class="rtable"><table>${pageRows}</table></div>
+    <div class="row" style="margin-top:16px"><button type="button" class="btn secondary" id="rvback">Back to the survey</button></div></div>`;
+  document.getElementById('rvback').onclick = () => render();
+}
+
+/* ---------- Review bar (CONFIG.review) ---------- */
+const canGoBack = () => CONFIG.allowBack || CONFIG.review;
+const REVIEW_CONDS = [['', 'Random'], ['smelter|10', 'Aluminium smelter · 10 km'], ['smelter|100', 'Aluminium smelter · 100 km'],
+                      ['datacentre|10', 'Data centre · 10 km'], ['datacentre|100', 'Data centre · 100 km']];
+let reviewCond = '';
+let lastRecord = null;
+
+function renderReviewBar() {
+  const bar = document.getElementById('reviewbar');
+  if (!CONFIG.review) return;
+  bar.hidden = false;
+  const cur = state.cond ? `${state.cond.facility}|${state.cond.distance}` : reviewCond;
+  const saving = hasPlatform()
+    ? `Your answers are not saved. Only how long each page takes is saved, linked to your claude.ai account, to estimate the survey length.`
+    : sheetMode()
+    ? `Your answers and how long each page takes are saved, to test the survey and estimate its length. You don't have to give your real views.`
+    : `Nothing is saved. At the end you will see how long it took you: please send that time to the person who sent you the link.`;
+  bar.innerHTML = `<span><strong>Review version</strong>: ${saving} For a realistic time, go through once
+    as a respondent would, without the back button or the condition switch.</span>
+    <label>Q4 condition <select id="rvcond">${REVIEW_CONDS.map(([v, l]) =>
+      `<option value="${v}"${v === cur ? ' selected' : ''}${v === '' && state.cond ? ' disabled' : ''}>${l}</option>`).join('')}</select></label>
+    <button type="button" id="rvrestart">Restart survey</button>
+    ${resultsAllowed ? '<button type="button" id="rvresults">Timing results</button>' : ''}`;
+}
+
+document.getElementById('reviewbar').addEventListener('change', (e) => {
+  if (e.target.id !== 'rvcond') return;
+  reviewCond = e.target.value;
+  if (state.cond && reviewCond && state.status === 'active') {
+    const [facility, distance] = reviewCond.split('|');
+    state.cond = { facility, distance: Number(distance), forced: 1 };
+    state.nCondSwitch = (state.nCondSwitch || 0) + 1;
+    log('assign', { cond: state.cond, review: true });
+    save();
+    render(false);
+  }
+});
+document.getElementById('reviewbar').addEventListener('click', (e) => {
+  if (e.target.id === 'rvresults') return renderResults();
+  if (e.target.id !== 'rvrestart') return;
+  try { sessionStorage.removeItem(STORE_KEY); } catch { /* ignore */ }
+  const lang = state.lang;
+  reviewCond = '';
+  lastRecord = null;
+  timingStatus = '';
+  state = freshState();
+  state.lang = state.langStart = lang;
+  enterPage(0);
+  save();
+  render();
+});
+
+function render(moveFocus = true) {
+  renderChrome();
+  renderReviewBar();
+  if (state.status === 'active') renderQuestion(); else renderEnd(state.status);
+  if (moveFocus) { window.scrollTo(0, 0); app.focus({ preventScroll: true }); }
+}
+
+/* =====================================================================
+   FLOW
+   ===================================================================== */
+function validate(page) {
+  const v = state.answers[page.id];
+  if (page.kind === 'year') {
+    const y = Number(v), max = new Date().getFullYear();
+    if (!/^\d{4}$/.test(String(v || '')) || y < 1900 || y > max) return UI.yearBad;
+    return '';
+  }
+  return v == null || v === '' ? UI.required : '';
+}
+
+function next() {
+  const page = PAGES[state.pageIdx];
+  const err = validate(page);
+  if (err) {
+    uiError = err;
+    log('invalid');
+    document.getElementById('err').textContent = tr(err);
+    return;
+  }
+  leavePage();
+  if (page.id === 'consent') {
+    if (state.answers.consent === 2) return terminate('declined');
+    state.consentAt = now();
+    assignCondition();
+  }
+  // Under-18 screen-out: age implied by birth year is below 18 at the time of answering
+  if (page.id === 'q12' && new Date().getFullYear() - Number(state.answers.q12) < 18) return terminate('screenout');
+  if (state.pageIdx === PAGES.length - 1) return submit();
+  enterPage(state.pageIdx + 1);
+  save();
+  render();
+}
+
+function back() {
+  if (!canGoBack() || state.pageIdx <= 1) return;
+  state.nBack = (state.nBack || 0) + 1;
+  leavePage();
+  enterPage(state.pageIdx - 1);
+  save();
+  render();
+}
+
+function assignCondition() {
+  if (state.cond) return;
+  const [rf, rd] = reviewCond ? reviewCond.split('|') : [];
+  const f = (rf || params.get('facility') || '').toLowerCase(), d = rd || params.get('distance');
+  const forcedF = { dc: 'datacentre', datacentre: 'datacentre', al: 'smelter', smelter: 'smelter', ind: 'smelter' }[f];
+  const forcedD = d === '10' || d === '100' ? Number(d) : null;
+  state.cond = {
+    facility: forcedF || (coin() ? 'datacentre' : 'smelter'),
+    distance: forcedD || (coin() ? 100 : 10),
+    forced: forcedF || forcedD ? 1 : 0,
+  };
+  log('assign', { cond: state.cond });
+}
+
+function terminate(kind) {
+  // Declined / under-age: nothing is stored or sent, in-progress answers are wiped.
+  state = { status: kind, id: state.id, lang: state.lang, panelId: state.panelId };
+  save();
+  render();
+}
+
+/* ---------- Building the data record ---------- */
+const META_COLUMNS = [
+  ['response_id', 'Random response code shown to the respondent (for removal requests)'],
+  ['panel_id', 'Panel respondent ID from the URL parameter ?pid= (if any)'],
+  ['is_test', '1 = test response (URL parameter ?test=1)'],
+  ['status', 'complete'],
+  ['schema_version', 'Questionnaire version'],
+  ['lang_start', 'Language when the survey was opened (fi/sv/en)'],
+  ['lang_end', 'Language when the survey was submitted'],
+  ['lang_switches', 'Number of language changes after opening'],
+  ['started_at', 'UTC time the consent screen was first shown (ISO 8601)'],
+  ['consent_at', 'UTC time consent was given'],
+  ['submitted_at', 'UTC time the answers were submitted'],
+  ['tz_offset_min', 'Respondent device time zone offset from UTC in minutes'],
+  ['duration_s', 'Total time from consent screen to submission, seconds'],
+  ['hidden_s', 'Time the survey tab was hidden / in the background, seconds'],
+  ['device', 'touch = coarse pointer (phone/tablet), pointer = mouse'],
+  ['viewport_w', 'Browser window width in CSS pixels'],
+  ['cond_facility', 'Q4 facility type: 1 = large aluminium smelter, 2 = large data centre'],
+  ['cond_distance_km', 'Q4 distance: 10 or 100 km'],
+  ['cond_group', '1 = aluminium smelter 10 km, 2 = aluminium smelter 100 km, 3 = data centre 10 km, 4 = data centre 100 km'],
+  ['cond_forced', '1 = condition fixed via URL (testing), 0 = randomised'],
+];
+const TIMING_SUFFIXES = [
+  ['_rt', 'seconds on the page (all visits)'],
+  ['_first', 'seconds from first display to first answer'],
+  ['_changes', 'number of times the answer was changed'],
+];
+const COLUMNS = [
+  ...META_COLUMNS.map(([c]) => c),
+  ...PAGES.flatMap((p) => [p.id, ...TIMING_SUFFIXES.map(([s]) => p.id + s), ...(p.id === 'q12' ? ['age'] : [])]),
+];
+
+function buildRecord() {
+  const t = now(), c = state.cond;
+  const flat = {
+    response_id: state.id, panel_id: state.panelId, is_test: state.isTest, status: 'complete',
+    schema_version: SCHEMA_VERSION, lang_start: state.langStart, lang_end: state.lang, lang_switches: state.langSwitches,
+    started_at: iso(state.startedAt), consent_at: iso(state.consentAt), submitted_at: iso(t),
+    tz_offset_min: -new Date().getTimezoneOffset(), duration_s: sec(t - state.startedAt), hidden_s: sec(state.hiddenMs),
+    device: matchMedia('(pointer: coarse)').matches ? 'touch' : 'pointer', viewport_w: window.innerWidth,
+    cond_facility: c.facility === 'smelter' ? 1 : 2, cond_distance_km: c.distance,
+    cond_group: (c.facility === 'smelter' ? 0 : 2) + (c.distance === 10 ? 1 : 2), cond_forced: c.forced,
+  };
+  for (const p of PAGES) {
+    const m = state.meta[p.id] || {};
+    flat[p.id] = state.answers[p.id] ?? '';
+    flat[p.id + '_rt'] = sec(m.rtMs);
+    flat[p.id + '_first'] = m.firstAnswer != null ? sec(m.firstAnswer - m.firstShown) : '';
+    flat[p.id + '_changes'] = m.nSelect ? (p.kind === 'year' ? 0 : m.nSelect - 1) : '';
+  }
+  flat.q12 = Number(flat.q12);
+  flat.age = new Date().getFullYear() - flat.q12;
+  const full = {
+    ...flat,
+    condition: c,
+    answers: state.answers,
+    timing: Object.fromEntries(PAGES.map((p) => {
+      const m = state.meta[p.id] || {};
+      return [p.id, { first_shown: iso(m.firstShown), first_answer: iso(m.firstAnswer), last_answer: iso(m.lastAnswer),
+                      time_on_page_s: sec(m.rtMs), visits: m.visits, selections: m.nSelect, answered_in: m.langs }];
+    })),
+    page_path: state.path,
+    events: state.events,
+  };
+  return { columns: COLUMNS, flat, full };
+}
+
+/* ---------- Saving ---------- */
+function localQueue() { try { return JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch { return []; } }
+function setLocalQueue(q) { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(q)); } catch { /* ignore */ } }
+function keepLocal(rec, sent) {
+  const q = localQueue().filter((r) => r.flat.response_id !== rec.flat.response_id);
+  q.push(Object.assign(rec, { sent }));
+  setLocalQueue(q);
+}
+
+async function post(rec) {
+  if (CONFIG.submitUrl === 'sheet') {   // Google Sheet via Apps Script (static hosting, e.g. GitHub Pages)
+    const f = rec.flat;
+    const body = { columns: rec.columns, flat: f, full: rec.full,
+      extra: { back_clicks: 0, cond_switches: 0, active_s: Math.round((f.duration_s - f.hidden_s) * 10) / 10 } };
+    const res = await withTimeout(fetch(CONFIG.sheetUrl, { method: 'POST', body: JSON.stringify(body) }), 30000);
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'not saved');
+    return;
+  }
+  const res = await fetch(CONFIG.submitUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rec) });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+}
+
+const serverMode = () => !CONFIG.review && CONFIG.submitUrl && location.protocol !== 'file:';
+
+async function submit() {
+  if (!state.record) {
+    if (state.hiddenSince) { state.hiddenMs += now() - state.hiddenSince; state.hiddenSince = null; }
+    state.record = buildRecord();
+  }
+  if (CONFIG.review) {          // review copy: show the record, store only the timings
+    lastRecord = state.record;
+    const run = timingRun(state.record);
+    if (sheetMode()) {
+      lastRecord.sheetPayload = { columns: lastRecord.columns, flat: lastRecord.flat, full: lastRecord.full,
+        extra: { back_clicks: run.back_clicks, cond_switches: run.cond_switches, active_s: run.active_s } };
+      sendToSheet(lastRecord.sheetPayload);
+    } else {
+      saveTiming(run);
+    }
+    return finish();
+  }
+  if (!serverMode()) {          // no server: keep in this browser, export via ?admin=1
+    keepLocal(state.record, false);
+    return finish();
+  }
+  state.status = 'submitting'; save(); render();
+  try {
+    await post(state.record);
+    finish();
+  } catch (e) {
+    keepLocal(state.record, false);   // backup copy, re-sent automatically on next load
+    state.status = 'error'; save(); render();
+  }
+}
+
+function finish() {
+  if (serverMode()) {   // drop the backup once the server has it
+    setLocalQueue(localQueue().filter((r) => r.flat.response_id !== state.id));
+  }
+  state = { status: 'done', id: state.id, lang: state.lang, panelId: state.panelId };
+  save();
+  render();
+}
+
+async function flushQueue() {
+  if (!serverMode()) return;
+  for (const r of localQueue().filter((r) => !r.sent)) {
+    try { await post(r); setLocalQueue(localQueue().filter((x) => x.flat.response_id !== r.flat.response_id)); } catch { return; }
+  }
+}
+
+/* =====================================================================
+   ADMIN VIEW  (?admin=1): local backup export + codebook
+   ===================================================================== */
+function csvCell(v) {
+  const s = v == null ? '' : String(v);
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+function toCsv(rows) { return '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n'; }
+function download(name, text, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function codebookRows() {
+  const rows = [['variable', 'type', 'label_en', 'label_fi', 'label_sv', 'values']];
+  for (const [c, d] of META_COLUMNS) rows.push([c, 'meta', d, '', '', '']);
+  const L = (x, l) => { const v = typeof x === 'function' ? x({ cond: { facility: 'datacentre', distance: 10 } }) : x; return v ? v[l] : ''; };
+  for (const p of PAGES) {
+    const text = p.kind === 'consent' ? SCREENS.consentTitle : p.text;
+    let values = '';
+    if (p.kind === 'muni') values = 'Finnish municipality name (Finnish form); 998 = Prefer not to answer';
+    else if (p.kind === 'year') values = 'Four-digit year of birth';
+    else values = p.options.map(([c, l]) => `${c} = ${l ? l.en : String(c)}`).join('; ') +
+      (p.kind === 'scale' ? ` (1 = ${p.ends[0].en}, 5 = ${p.ends[1].en})` : '');
+    const ctx = p.id === 'q4' ? ' [Scenario text varies by cond_facility × cond_distance_km]' : '';
+    rows.push([p.id, 'answer', stripTags(L(text, 'en')) + ctx, stripTags(L(text, 'fi')), stripTags(L(text, 'sv')), values]);
+    for (const [s, d] of TIMING_SUFFIXES) rows.push([p.id + s, 'timing', `${p.id}: ${d}`, '', '', '']);
+    if (p.id === 'q12') rows.push(['age', 'derived', 'Approximate age = submission year − q12', '', '', '']);
+  }
+  return rows;
+}
+const stripTags = (s) => String(s || '').replace(/<[^>]+>/g, '');
+
+function renderAdmin() {
+  const q = localQueue();
+  const counts = [1, 2, 3, 4].map((g) => q.filter((r) => r.flat.cond_group === g).length);
+  app.innerHTML = `<div class="card">
+    <h1>Survey admin</h1>
+    <p class="small">Mode: <strong>${serverMode() ? (CONFIG.submitUrl === 'sheet' ? 'Google Sheet' : 'server (' + esc(CONFIG.submitUrl) + ')') : 'browser only'}</strong>.
+       Responses sent to the server are written to <code>data/responses.csv</code> and <code>data/responses.jsonl</code>.
+       This page only shows responses stored in <em>this browser</em> (browser-only mode, or unsent backups).</p>
+    <table class="admin"><tr><th>Stored in this browser</th><td>${q.length}</td></tr>
+      <tr><th>Unsent to server</th><td>${q.filter((r) => !r.sent).length}</td></tr>
+      <tr><th>Groups 1–4 (al10 / al100 / dc10 / dc100)</th><td>${counts.join(' / ')}</td></tr></table>
+    <div class="row">
+      <button class="btn" id="dlcsv"${q.length ? '' : ' disabled'}>Download CSV</button>
+      <button class="btn" id="dljson"${q.length ? '' : ' disabled'}>Download JSON (full paradata)</button>
+      <button class="btn secondary" id="dlcode">Download codebook</button>
+    </div>
+    <div class="row">
+      <button class="btn secondary" id="clear"${q.length ? '' : ' disabled'}>Delete responses stored in this browser</button>
+    </div>
+    <h2 style="font-size:18px;margin-top:24px">Test links</h2>
+    <p class="small">Open in a new tab (each tab is a new respondent). Test responses are flagged <code>is_test = 1</code>.</p>
+    <ul class="small">${[['al', 10], ['al', 100], ['dc', 10], ['dc', 100]].map(([f, d]) => {
+      const u = `?test=1&facility=${f}&distance=${d}`;
+      return `<li><a href="${u}" target="_blank">${u}</a></li>`; }).join('')}
+      <li><a href="?test=1&lang=sv" target="_blank">?test=1&amp;lang=sv</a> (random condition, Swedish)</li></ul>
+  </div>`;
+  const stamp = new Date().toISOString().slice(0, 10);
+  document.getElementById('dlcsv').onclick = () =>
+    download(`responses_${stamp}.csv`, toCsv([COLUMNS, ...q.map((r) => COLUMNS.map((c) => r.flat[c]))]), 'text/csv');
+  document.getElementById('dljson').onclick = () =>
+    download(`responses_${stamp}.json`, JSON.stringify(q.map((r) => r.full), null, 2), 'application/json');
+  document.getElementById('dlcode').onclick = () => download('codebook.csv', toCsv(codebookRows()), 'text/csv');
+  document.getElementById('clear').onclick = () => {
+    if (confirm(`Delete ${q.length} response(s) stored in this browser? This cannot be undone.`)) { setLocalQueue([]); renderAdmin(); }
+  };
+}
+
+/* =====================================================================
+   START
+   ===================================================================== */
+(function start() {
+  if (params.get('reset') === '1') { try { sessionStorage.removeItem(STORE_KEY); } catch { /* ignore */ } }
+  if (params.has('admin') && !CONFIG.review) {
+    state = { lang: 'en', status: 'admin', pageIdx: 0 };
+    renderChrome();
+    document.getElementById('langs').innerHTML = '';
+    return renderAdmin();
+  }
+  let saved = null;
+  try { saved = JSON.parse(sessionStorage.getItem(STORE_KEY) || 'null'); } catch { saved = null; }
+  if (saved && saved.status && (saved.schema === SCHEMA_VERSION || !['active', 'submitting', 'error'].includes(saved.status))) {
+    state = saved;
+    if (state.status === 'submitting') state.status = 'error';    // reloaded mid-submit: offer retry
+    if (state.status === 'active') {
+      if (state.hiddenSince) { state.hiddenMs += now() - state.hiddenSince; state.hiddenSince = null; }
+      log('resume');
+      state.enteredAt = now();
+    }
+  } else {
+    state = freshState();
+    enterPage(0);
+  }
+  save();
+  render();
+  flushQueue();
+  probeResults();
+  resendPending();
+})();
+</script>
+</body>
+</html>

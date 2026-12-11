@@ -109,6 +109,7 @@
    ===================================================================== */
 const CONFIG = {
   // Where completed responses are POSTed (served by server.py).
+  // 'sheet' = send them to the Google Sheet at sheetUrl instead (used for the GitHub Pages copy).
   // Set to null to keep responses only in this browser (export via ?admin=1).
   submitUrl: 'api/submit',
   // Allow respondents to go back to previous questions?
@@ -130,7 +131,8 @@ const CONFIG = {
   // saves each completed response to a Google Sheet. See sheets/Code.gs. Empty = nothing is saved.
   sheetUrl: 'https://script.google.com/macros/s/AKfycbxYrFpRi4A4tHt01teFigC-PtRUTHO32Y-nQNWkEHiqQlOopUtnY0U2xXBqp6X5MUCacg/exec',
 };
-const SCHEMA_VERSION = '2026-12-11-v8';
+// The review copy gets its own version label, so its responses land in a separate sheet tab.
+const SCHEMA_VERSION = '2026-12-11-v8' + (CONFIG.review ? '-review' : '');
 const STORE_KEY = 'dcsurvey_state';     // sessionStorage: in-progress answers (this tab only)
 const QUEUE_KEY = 'dcsurvey_local';     // localStorage: completed responses not (yet) on the server
 
@@ -1128,6 +1130,15 @@ function keepLocal(rec, sent) {
 }
 
 async function post(rec) {
+  if (CONFIG.submitUrl === 'sheet') {   // Google Sheet via Apps Script (static hosting, e.g. GitHub Pages)
+    const f = rec.flat;
+    const body = { columns: rec.columns, flat: f, full: rec.full,
+      extra: { back_clicks: 0, cond_switches: 0, active_s: Math.round((f.duration_s - f.hidden_s) * 10) / 10 } };
+    const res = await withTimeout(fetch(CONFIG.sheetUrl, { method: 'POST', body: JSON.stringify(body) }), 30000);
+    const j = await res.json();
+    if (!j.ok) throw new Error(j.error || 'not saved');
+    return;
+  }
   const res = await fetch(CONFIG.submitUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(rec) });
   if (!res.ok) throw new Error('HTTP ' + res.status);
 }
@@ -1222,7 +1233,7 @@ function renderAdmin() {
   const counts = [1, 2, 3, 4].map((g) => q.filter((r) => r.flat.cond_group === g).length);
   app.innerHTML = `<div class="card">
     <h1>Survey admin</h1>
-    <p class="small">Mode: <strong>${serverMode() ? 'server (' + esc(CONFIG.submitUrl) + ')' : 'browser only'}</strong>.
+    <p class="small">Mode: <strong>${serverMode() ? (CONFIG.submitUrl === 'sheet' ? 'Google Sheet' : 'server (' + esc(CONFIG.submitUrl) + ')') : 'browser only'}</strong>.
        Responses sent to the server are written to <code>data/responses.csv</code> and <code>data/responses.jsonl</code>.
        This page only shows responses stored in <em>this browser</em> (browser-only mode, or unsent backups).</p>
     <table class="admin"><tr><th>Stored in this browser</th><td>${q.length}</td></tr>

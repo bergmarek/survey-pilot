@@ -130,7 +130,7 @@ const CONFIG = {
   // saves each completed response to a Google Sheet. See sheets/Code.gs. Empty = nothing is saved.
   sheetUrl: 'https://script.google.com/macros/s/AKfycbxYrFpRi4A4tHt01teFigC-PtRUTHO32Y-nQNWkEHiqQlOopUtnY0U2xXBqp6X5MUCacg/exec',
 };
-const SCHEMA_VERSION = '2026-12-10-v8';
+const SCHEMA_VERSION = '2026-12-11-v8';
 const STORE_KEY = 'dcsurvey_state';     // sessionStorage: in-progress answers (this tab only)
 const QUEUE_KEY = 'dcsurvey_local';     // localStorage: completed responses not (yet) on the server
 
@@ -183,10 +183,19 @@ const weakImprove = (svPron) => [
   [9, DK],
 ];
 
+const WEAKEN_STRENGTHEN = [
+  [1, T('Significantly weakens it', 'Heikentää huomattavasti', 'Försvagar den betydligt')],
+  [2, T('Somewhat weakens it', 'Heikentää jonkin verran', 'Försvagar den något')],
+  [3, NO_EFFECT],
+  [4, T('Somewhat strengthens it', 'Vahvistaa jonkin verran', 'Stärker den något')],
+  [5, T('Significantly strengthens it', 'Vahvistaa huomattavasti', 'Stärker den betydligt')],
+  [9, DK],
+];
+
 const FACILITY = {
-  industrial: {
-    q4:  T('large industrial facility', 'suurta teollisuuslaitosta', 'en ny stor industrianläggning'),
-    q5a: T('large industrial facility', 'suurta teollisuuslaitosta', 'den stora industrianläggning'),
+  smelter: {
+    q4:  T('large aluminium smelter', 'suurta alumiinisulattoa', 'ett nytt stort aluminiumsmältverk'),
+    q5a: T('large aluminium smelter', 'suurta alumiinisulattoa', 'det stora aluminiumsmältverk'),
   },
   datacentre: {
     q4:  T('large data centre', 'suurta datakeskusta', 'ett nytt stort datacenter'),
@@ -202,14 +211,13 @@ const income = (lang) => {
   const f = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, lang === 'en' ? ',' : '\u00a0');
   const out = [];
   out.push([1, lang === 'en' ? 'Less than €20,000' : lang === 'fi' ? 'Alle 20 000 €' : 'Under 20 000 €']);
-  for (let i = 2; i <= 10; i++) {
-    const lo = (i - 1) * 20000, hi = i * 20000 - 1;
-    out.push([i, lang === 'en' ? `€${f(lo)}–€${f(hi)}` : `${f(lo)}–${f(hi)} €`]);
-  }
-  out.push([11, lang === 'en' ? '€200,000 or more' : lang === 'fi' ? '200 000 € tai enemmän' : '200 000 € eller mer']);
+  const range = (lo, hi) => (lang === 'en' ? `€${f(lo)}–€${f(hi)}` : `${f(lo)}–${f(hi)} €`);
+  for (let i = 2; i <= 5; i++) out.push([i, range((i - 1) * 20000, i * 20000 - 1)]);
+  out.push([6, range(100000, 149999)]);
+  out.push([7, lang === 'en' ? '€150,000 or more' : lang === 'fi' ? '150\u00a0000 € tai enemmän' : '150\u00a0000 € eller mer']);
   return out;
 };
-const INCOME_OPTS = Array.from({ length: 11 }, (_, i) => [i + 1, T(income('en')[i][1], income('fi')[i][1], income('sv')[i][1])]);
+const INCOME_OPTS = Array.from({ length: 7 }, (_, i) => [i + 1, T(income('en')[i][1], income('fi')[i][1], income('sv')[i][1])]);
 
 /* =====================================================================
    QUESTIONNAIRE  (variable name = page id; codes as in the source documents)
@@ -289,7 +297,7 @@ const PAGES = [
       [8, T('No electricity contract of our own', 'Ei omaa sähkösopimusta', 'Inget eget elavtal')],
     ] },
 
-  // Q5a–Q5d — draft items (proposed 10 Dec 2026). Same facility type as Q4, distance not repeated.
+  // Q5a–Q5d — draft items (proposed 10 Dec 2026, Q5a/Q5b revised 11 Dec 2026). Same facility type as Q4, distance not repeated.
   { id: 'q5a', kind: 'radio', gap: [9],
     intro: (s) => {
       const fac = FACILITY[s.cond.facility].q5a;
@@ -297,29 +305,16 @@ const PAGES = [
                `Seuraavat kysymykset koskevat edellä kuvattua ${fac.fi}.`,
                `Följande frågor gäller ${fac.sv} som beskrevs ovan.`);
     },
-    text: T('Once the facility is operating, about how many permanent jobs do you think it would create?',
-            'Kuinka monta pysyvää työpaikkaa arvioit laitoksen luovan, kun se on toiminnassa?',
-            'Ungefär hur många permanenta arbetsplatser tror du att anläggningen skulle skapa när den är i drift?'),
-    options: [
-      [1, T('Fewer than 50', 'Alle 50', 'Färre än 50')],
-      [2, T('50–199', '50–199', '50–199')],
-      [3, T('200–499', '200–499', '200–499')],
-      [4, T('500 or more', '500 tai enemmän', '500 eller fler')],
-      [9, DK],
-    ] },
+    text: T('How do you think the facility would affect the economy of the municipality where it is located, for example through jobs, tax revenue and business for local companies?',
+            'Miten arvioit laitoksen vaikuttavan sen sijaintikunnan talouteen, esimerkiksi työpaikkojen, verotulojen ja paikallisten yritysten liiketoiminnan kautta?',
+            'Hur tror du att anläggningen skulle påverka ekonomin i den kommun där den ligger, till exempel genom arbetsplatser, skatteintäkter och affärer för lokala företag?'),
+    options: WEAKEN_STRENGTHEN },
 
   { id: 'q5b', kind: 'radio', gap: [9],
-    text: T('How do you think the facility would affect the economy of the municipality where it is located, for example through tax revenue and business for local companies?',
-            'Miten arvioit laitoksen vaikuttavan sen sijaintikunnan talouteen, esimerkiksi verotulojen ja paikallisten yritysten liiketoiminnan kautta?',
-            'Hur tror du att anläggningen skulle påverka ekonomin i den kommun där den ligger, till exempel genom skatteintäkter och affärer för lokala företag?'),
-    options: [
-      [1, T('Significantly weakens it', 'Heikentää huomattavasti', 'Försvagar den betydligt')],
-      [2, T('Somewhat weakens it', 'Heikentää jonkin verran', 'Försvagar den något')],
-      [3, NO_EFFECT],
-      [4, T('Somewhat strengthens it', 'Vahvistaa jonkin verran', 'Stärker den något')],
-      [5, T('Significantly strengthens it', 'Vahvistaa huomattavasti', 'Stärker den betydligt')],
-      [9, DK],
-    ] },
+    text: T("How do you think the facility would affect Finland's economy as a whole, for example through investment, exports and tax revenue?",
+            'Miten arvioit laitoksen vaikuttavan Suomen talouteen kokonaisuutena, esimerkiksi investointien, viennin ja verotulojen kautta?',
+            'Hur tror du att anläggningen skulle påverka Finlands ekonomi som helhet, till exempel genom investeringar, export och skatteintäkter?'),
+    options: WEAKEN_STRENGTHEN },
 
   { id: 'q5c', kind: 'radio', gap: [9],
     text: T('How do you think the facility would affect the natural environment in the surrounding area, for example nature, water bodies and noise levels?',
@@ -931,7 +926,7 @@ async function renderResults() {
 
 /* ---------- Review bar (CONFIG.review) ---------- */
 const canGoBack = () => CONFIG.allowBack || CONFIG.review;
-const REVIEW_CONDS = [['', 'Random'], ['industrial|10', 'Industrial facility · 10 km'], ['industrial|100', 'Industrial facility · 100 km'],
+const REVIEW_CONDS = [['', 'Random'], ['smelter|10', 'Aluminium smelter · 10 km'], ['smelter|100', 'Aluminium smelter · 100 km'],
                       ['datacentre|10', 'Data centre · 10 km'], ['datacentre|100', 'Data centre · 100 km']];
 let reviewCond = '';
 let lastRecord = null;
@@ -1037,10 +1032,10 @@ function assignCondition() {
   if (state.cond) return;
   const [rf, rd] = reviewCond ? reviewCond.split('|') : [];
   const f = (rf || params.get('facility') || '').toLowerCase(), d = rd || params.get('distance');
-  const forcedF = { dc: 'datacentre', datacentre: 'datacentre', ind: 'industrial', industrial: 'industrial' }[f];
+  const forcedF = { dc: 'datacentre', datacentre: 'datacentre', al: 'smelter', smelter: 'smelter', ind: 'smelter' }[f];
   const forcedD = d === '10' || d === '100' ? Number(d) : null;
   state.cond = {
-    facility: forcedF || (coin() ? 'datacentre' : 'industrial'),
+    facility: forcedF || (coin() ? 'datacentre' : 'smelter'),
     distance: forcedD || (coin() ? 100 : 10),
     forced: forcedF || forcedD ? 1 : 0,
   };
@@ -1072,9 +1067,9 @@ const META_COLUMNS = [
   ['hidden_s', 'Time the survey tab was hidden / in the background, seconds'],
   ['device', 'touch = coarse pointer (phone/tablet), pointer = mouse'],
   ['viewport_w', 'Browser window width in CSS pixels'],
-  ['cond_facility', 'Q4 facility type: 1 = large industrial facility, 2 = large data centre'],
+  ['cond_facility', 'Q4 facility type: 1 = large aluminium smelter, 2 = large data centre'],
   ['cond_distance_km', 'Q4 distance: 10 or 100 km'],
-  ['cond_group', '1 = industrial 10 km, 2 = industrial 100 km, 3 = data centre 10 km, 4 = data centre 100 km'],
+  ['cond_group', '1 = aluminium smelter 10 km, 2 = aluminium smelter 100 km, 3 = data centre 10 km, 4 = data centre 100 km'],
   ['cond_forced', '1 = condition fixed via URL (testing), 0 = randomised'],
 ];
 const TIMING_SUFFIXES = [
@@ -1095,8 +1090,8 @@ function buildRecord() {
     started_at: iso(state.startedAt), consent_at: iso(state.consentAt), submitted_at: iso(t),
     tz_offset_min: -new Date().getTimezoneOffset(), duration_s: sec(t - state.startedAt), hidden_s: sec(state.hiddenMs),
     device: matchMedia('(pointer: coarse)').matches ? 'touch' : 'pointer', viewport_w: window.innerWidth,
-    cond_facility: c.facility === 'industrial' ? 1 : 2, cond_distance_km: c.distance,
-    cond_group: (c.facility === 'industrial' ? 0 : 2) + (c.distance === 10 ? 1 : 2), cond_forced: c.forced,
+    cond_facility: c.facility === 'smelter' ? 1 : 2, cond_distance_km: c.distance,
+    cond_group: (c.facility === 'smelter' ? 0 : 2) + (c.distance === 10 ? 1 : 2), cond_forced: c.forced,
   };
   for (const p of PAGES) {
     const m = state.meta[p.id] || {};
@@ -1231,7 +1226,7 @@ function renderAdmin() {
        This page only shows responses stored in <em>this browser</em> (browser-only mode, or unsent backups).</p>
     <table class="admin"><tr><th>Stored in this browser</th><td>${q.length}</td></tr>
       <tr><th>Unsent to server</th><td>${q.filter((r) => !r.sent).length}</td></tr>
-      <tr><th>Groups 1–4 (ind10 / ind100 / dc10 / dc100)</th><td>${counts.join(' / ')}</td></tr></table>
+      <tr><th>Groups 1–4 (al10 / al100 / dc10 / dc100)</th><td>${counts.join(' / ')}</td></tr></table>
     <div class="row">
       <button class="btn" id="dlcsv"${q.length ? '' : ' disabled'}>Download CSV</button>
       <button class="btn" id="dljson"${q.length ? '' : ' disabled'}>Download JSON (full paradata)</button>
@@ -1242,7 +1237,7 @@ function renderAdmin() {
     </div>
     <h2 style="font-size:18px;margin-top:24px">Test links</h2>
     <p class="small">Open in a new tab (each tab is a new respondent). Test responses are flagged <code>is_test = 1</code>.</p>
-    <ul class="small">${[['ind', 10], ['ind', 100], ['dc', 10], ['dc', 100]].map(([f, d]) => {
+    <ul class="small">${[['al', 10], ['al', 100], ['dc', 10], ['dc', 100]].map(([f, d]) => {
       const u = `?test=1&facility=${f}&distance=${d}`;
       return `<li><a href="${u}" target="_blank">${u}</a></li>`; }).join('')}
       <li><a href="?test=1&lang=sv" target="_blank">?test=1&amp;lang=sv</a> (random condition, Swedish)</li></ul>

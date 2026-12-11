@@ -174,21 +174,22 @@ const ATTITUDE = [
 ];
 const NO_EFFECT = T('No effect', 'Ei vaikutusta', 'Ingen effekt');
 // "weakens … improves" scale; Swedish pronoun differs by item (det/dem)
-const weakImprove = (svPron) => [
-  [1, T('Significantly weakens it', 'Heikentää huomattavasti', `Försämrar ${svPron} betydligt`)],
-  [2, T('Somewhat weakens it', 'Heikentää jonkin verran', `Försämrar ${svPron} något`)],
+// Swedish verb form follows the question: present tense after "påverkar", infinitive after "skulle påverka".
+const weakImprove = (svPron, inf = false) => [
+  [1, T('Significantly weakens it', 'Heikentää huomattavasti', `${inf ? 'Försämra' : 'Försämrar'} ${svPron} betydligt`)],
+  [2, T('Somewhat weakens it', 'Heikentää jonkin verran', `${inf ? 'Försämra' : 'Försämrar'} ${svPron} något`)],
   [3, NO_EFFECT],
-  [4, T('Somewhat improves it', 'Parantaa jonkin verran', `Förbättrar ${svPron} något`)],
-  [5, T('Significantly improves it', 'Parantaa huomattavasti', `Förbättrar ${svPron} betydligt`)],
+  [4, T('Somewhat improves it', 'Parantaa jonkin verran', `${inf ? 'Förbättra' : 'Förbättrar'} ${svPron} något`)],
+  [5, T('Significantly improves it', 'Parantaa huomattavasti', `${inf ? 'Förbättra' : 'Förbättrar'} ${svPron} betydligt`)],
   [9, DK],
 ];
 
 const WEAKEN_STRENGTHEN = [
-  [1, T('Significantly weakens it', 'Heikentää huomattavasti', 'Försvagar den betydligt')],
-  [2, T('Somewhat weakens it', 'Heikentää jonkin verran', 'Försvagar den något')],
+  [1, T('Significantly weakens it', 'Heikentää huomattavasti', 'Försvaga den betydligt')],
+  [2, T('Somewhat weakens it', 'Heikentää jonkin verran', 'Försvaga den något')],
   [3, NO_EFFECT],
-  [4, T('Somewhat strengthens it', 'Vahvistaa jonkin verran', 'Stärker den något')],
-  [5, T('Significantly strengthens it', 'Vahvistaa huomattavasti', 'Stärker den betydligt')],
+  [4, T('Somewhat strengthens it', 'Vahvistaa jonkin verran', 'Stärka den något')],
+  [5, T('Significantly strengthens it', 'Vahvistaa huomattavasti', 'Stärka den betydligt')],
   [9, DK],
 ];
 
@@ -321,11 +322,11 @@ const PAGES = [
             'Miten arvioit laitoksen vaikuttavan lähialueensa luonnonympäristöön, esimerkiksi luontoon, vesistöihin ja melutasoon?',
             'Hur tror du att anläggningen skulle påverka naturmiljön i omgivningen, till exempel naturen, vattendragen och bullernivån?'),
     options: [
-      [1, T('Significantly harms it', 'Haittaa huomattavasti', 'Skadar den betydligt')],
-      [2, T('Somewhat harms it', 'Haittaa jonkin verran', 'Skadar den något')],
+      [1, T('Significantly harms it', 'Haittaa huomattavasti', 'Skada den betydligt')],
+      [2, T('Somewhat harms it', 'Haittaa jonkin verran', 'Skada den något')],
       [3, NO_EFFECT],
-      [4, T('Somewhat improves it', 'Parantaa jonkin verran', 'Förbättrar den något')],
-      [5, T('Significantly improves it', 'Parantaa huomattavasti', 'Förbättrar den betydligt')],
+      [4, T('Somewhat improves it', 'Parantaa jonkin verran', 'Förbättra den något')],
+      [5, T('Significantly improves it', 'Parantaa huomattavasti', 'Förbättra den betydligt')],
       [9, DK],
     ] },
 
@@ -333,7 +334,7 @@ const PAGES = [
     text: T("How do you think the facility would affect Finland's ability to reach its climate targets?",
             'Miten arvioit laitoksen vaikuttavan Suomen mahdollisuuksiin saavuttaa ilmastotavoitteensa?',
             'Hur tror du att anläggningen skulle påverka Finlands möjligheter att nå sina klimatmål?'),
-    options: weakImprove('dem') },
+    options: weakImprove('dem', true) },
 
   { id: 'q6', kind: 'radio', gap: [9],
     text: T('How do you think the construction of data centres in Finland affects the protection of the personal data of people living in Finland?',

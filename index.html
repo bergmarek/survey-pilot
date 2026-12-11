@@ -72,6 +72,7 @@
   #reviewbar select, #reviewbar button { font: inherit; font-size: 14px; padding: 5px 8px; border: 1px solid #c9b16a;
                border-radius: 6px; background: #fff; color: var(--ink); margin: 0; width: auto; }
   #reviewbar button { cursor: pointer; }
+  #reviewbar[hidden] { display: none; }
   details.record { margin-top: 22px; border-top: 1px solid var(--line); padding-top: 14px; }
   details.record summary { cursor: pointer; font-weight: 600; color: var(--accent); }
   .rtable { max-height: 420px; overflow: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; }
@@ -133,7 +134,8 @@ const CONFIG = {
 };
 // The review copy gets its own version label, so its responses land in a separate sheet tab.
 const SCHEMA_VERSION = '2026-12-11-v8' + (CONFIG.review ? '-review' : '');
-const STORE_KEY = 'dcsurvey_state';     // sessionStorage: in-progress answers (this tab only)
+// sessionStorage: in-progress answers (this tab only); the review copy keeps its own, so the two never mix.
+const STORE_KEY = 'dcsurvey_state' + (CONFIG.review ? '_review' : '');
 const QUEUE_KEY = 'dcsurvey_local';     // localStorage: completed responses not (yet) on the server
 
 /* =====================================================================
